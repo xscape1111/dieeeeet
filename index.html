@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>饮食营养素记录工具 | 云同步版</title>
+    <title>饮食营养素记录工具 | 完整版</title>
     <style>
         * {
             margin: 0;
@@ -228,7 +228,8 @@
             font-size: 12px;
         }
 
-        #foodTable td[contenteditable="true"] {
+        #foodTable td[contenteditable="true"],
+        #weightTable td[contenteditable="true"] {
             background: #fff9e5;
             cursor: pointer;
         }
@@ -274,6 +275,29 @@
             background: #3498db;
             color: white;
         }
+
+        .weight-box {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+
+        #foodBody tr {
+            cursor: move;
+        }
+        #foodBody tr.dragging {
+            opacity: 0.5;
+            background: #e3f2fd;
+        }
+
+        /* 体重图表样式 */
+        .chart-container {
+            width: 100%;
+            height: 360px;
+            margin-bottom: 30px;
+        }
     </style>
 </head>
 
@@ -281,12 +305,15 @@
     <h1 class="title">饮食营养素记录工具</h1>
     <div class="current-date" id="currentDate"></div>
 
+    <!-- 4个标签 -->
     <div class="tabs">
         <div class="tab active" onclick="switchPage('record')">饮食记录</div>
         <div class="tab" onclick="switchPage('food')">食物数据库</div>
         <div class="tab" onclick="switchPage('history'); loadHistory()">历史记录</div>
+        <div class="tab" onclick="switchPage('weightChart'); refreshWeightTable(); renderAllCharts()">体重趋势</div>
     </div>
 
+    <!-- 1. 饮食记录 -->
     <div id="record" class="page active">
         <div class="input-card">
             <h3 class="card-title">饮食录入</h3>
@@ -330,6 +357,7 @@
         </div>
     </div>
 
+    <!-- 2. 食物数据库 -->
     <div id="food" class="page">
         <div class="tool-bar">
             <button class="btn" onclick="addNewFood()">添加新食物</button>
@@ -342,6 +370,7 @@
         </table>
     </div>
 
+    <!-- 3. 历史记录 -->
     <div id="history" class="page">
         <div class="table-card">
             <h3 class="card-title">历史记录查询</h3>
@@ -352,6 +381,15 @@
                 <button class="btn btn-success" onclick="exportHistory()">导出该日记录</button>
                 <button class="btn btn-danger" onclick="clearAllHistory()">清空所有历史</button>
             </div>
+
+            <div class="weight-box">
+                <div class="form-item">
+                    <label>当日体重 (kg)</label>
+                    <input type="number" id="dayWeight" step="0.1" placeholder="例如：65.5">
+                </div>
+                <button class="btn btn-success" onclick="saveDayWeight()">保存体重</button>
+            </div>
+
             <div class="date-list" id="dateList"></div>
             <h4 style="margin:10px 0" id="historyTitle">选择日期查看记录</h4>
             <table>
@@ -370,9 +408,48 @@
         </div>
     </div>
 
+    <!-- 4. 体重趋势（新增独立页面 + 可编辑体重表） -->
+    <div id="weightChart" class="page">
+        <div class="table-card">
+            <h3 class="card-title">体重数据管理</h3>
+            <!-- 体重记录表（可编辑） -->
+            <table id="weightTable">
+                <thead>
+                    <tr>
+                        <th>日期</th>
+                        <th>体重 (kg)</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody id="weightBody"></tbody>
+            </table>
+        </div>
+
+        <div class="table-card">
+            <h3 class="card-title">体重趋势统计</h3>
+            
+            <div class="chart-container">
+                <h4 style="margin-bottom:10px;">体重数值趋势 (kg)</h4>
+                <canvas id="chartWeight"></canvas>
+            </div>
+
+            <div class="chart-container">
+                <h4 style="margin-bottom:10px;">每日涨跌绝对值 (kg)</h4>
+                <canvas id="chartDiff"></canvas>
+            </div>
+
+            <div class="chart-container">
+                <h4 style="margin-bottom:10px;">每日涨跌百分比 (%)</h4>
+                <canvas id="chartPercent"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script>
         let today = new Date().toISOString().split('T')[0];
+        let foodOrder = JSON.parse(localStorage.getItem('foodOrder')) || [];
         let foodDB = JSON.parse(localStorage.getItem('foodDB')) || {
             "白米饭":{carbs:28,protein:2.7,fat:0.3},"鸡胸肉":{carbs:0,protein:23,fat:1},"鸡蛋":{carbs:1,protein:13,fat:10}
         };
@@ -380,6 +457,12 @@
         let quickFoods = JSON.parse(localStorage.getItem('quickFoods')) || [];
         let selectedMeal = "早餐";
         let historyDates = JSON.parse(localStorage.getItem('historyDates')) || [];
+        let weightData = JSON.parse(localStorage.getItem('weightData')) || {};
+
+        if(foodOrder.length === 0){
+            foodOrder = Object.keys(foodDB);
+            saveFoodOrder();
+        }
 
         window.onload = function () {
             showDate();
@@ -388,6 +471,7 @@
             refreshRecordTable();
             calcTotal();
             renderFoodTable();
+            bindDragSort();
             bindImport();
         };
 
@@ -415,10 +499,12 @@
             const s1 = document.getElementById('foodSel');
             const s2 = document.getElementById('quickFoodSel');
             s1.innerHTML = s2.innerHTML = '';
-            for(let name in foodDB){
-                s1.innerHTML += `<option>${name}</option>`;
-                s2.innerHTML += `<option>${name}</option>`;
-            }
+            foodOrder.forEach(name => {
+                if(foodDB[name]){
+                    s1.innerHTML += `<option>${name}</option>`;
+                    s2.innerHTML += `<option>${name}</option>`;
+                }
+            });
         }
 
         function addRecord() {
@@ -530,20 +616,65 @@
             saveToday();
         }
 
+        function bindDragSort(){
+            const tbody = document.getElementById('foodBody');
+            let draggingRow = null;
+
+            tbody.addEventListener('dragstart', e => {
+                if(e.target.tagName === 'TR'){
+                    draggingRow = e.target;
+                    draggingRow.classList.add('dragging');
+                }
+            });
+
+            tbody.addEventListener('dragover', e => {
+                e.preventDefault();
+                const target = e.target.closest('tr');
+                if(target && target !== draggingRow){
+                    const rect = target.getBoundingClientRect();
+                    const mid = rect.top + rect.height/2;
+                    if(e.clientY < mid){
+                        target.parentNode.insertBefore(draggingRow, target);
+                    } else {
+                        target.parentNode.insertBefore(draggingRow, target.nextSibling);
+                    }
+                }
+            });
+
+            tbody.addEventListener('dragend', () => {
+                if(!draggingRow) return;
+                draggingRow.classList.remove('dragging');
+                const rows = tbody.querySelectorAll('tr');
+                foodOrder = [];
+                rows.forEach(r => {
+                    const name = r.cells[0].innerText.trim();
+                    if(name) foodOrder.push(name);
+                });
+                saveFoodOrder();
+                renderFoodSelect();
+                draggingRow = null;
+            });
+        }
+
+        function saveFoodOrder(){
+            localStorage.setItem('foodOrder', JSON.stringify(foodOrder));
+        }
+
         function renderFoodTable(){
             const b=document.getElementById('foodBody');
             b.innerHTML='';
-            for(let name in foodDB){
+            foodOrder.forEach(name => {
+                if(!foodDB[name]) return;
                 const item=foodDB[name];
                 b.innerHTML+=`
-                <tr>
+                <tr draggable="true">
                     <td contenteditable="true" onblur="updateFoodName(this,'${name}')">${name}</td>
                     <td contenteditable="true" onblur="updateFood('${name}','carbs',this)">${item.carbs}</td>
                     <td contenteditable="true" onblur="updateFood('${name}','protein',this)">${item.protein}</td>
                     <td contenteditable="true" onblur="updateFood('${name}','fat',this)">${item.fat}</td>
                     <td><button class="delete-btn" onclick="deleteFood('${name}')">删除</button></td>
                 </tr>`;
-            }
+            });
         }
 
         function updateFood(name,key,el){
@@ -555,28 +686,72 @@
         function updateFoodName(el,oldName){
             const newName=el.innerText.trim();
             if(!newName||newName===oldName)return;
-            foodDB[newName]=foodDB[oldName];
+
+            foodDB[newName] = foodDB[oldName];
             delete foodDB[oldName];
+
+            const idx = foodOrder.indexOf(oldName);
+            if(idx !== -1) foodOrder[idx] = newName;
+
+            replaceFoodInAllRecords(oldName, newName);
+
             saveFoodDB();
+            saveFoodOrder();
+        }
+
+        function replaceFoodInAllRecords(oldName, newName){
+            records.forEach(r => {
+                if(r.food === oldName) r.food = newName;
+            });
+            saveToday();
+
+            historyDates.forEach(date => {
+                let data = JSON.parse(localStorage.getItem(date)) || [];
+                data.forEach(item => {
+                    if(item.food === oldName) item.food = newName;
+                });
+                localStorage.setItem(date, JSON.stringify(data));
+            });
+
+            quickFoods.forEach(q => {
+                if(q.food === oldName) q.food = newName;
+            });
+            localStorage.setItem('quickFoods', JSON.stringify(quickFoods));
         }
 
         function deleteFood(name){
             if(!confirm(`删除${name}？`))return;
             delete foodDB[name];
+            foodOrder = foodOrder.filter(n => n !== name);
             saveFoodDB();
+            saveFoodOrder();
         }
 
         function addNewFood(){
             const name=prompt('食物名称：');
-            if(!name)return;
+            if(!name||foodDB[name])return;
             foodDB[name]={carbs:0,protein:0,fat:0};
+            foodOrder.push(name);
             saveFoodDB();
+            saveFoodOrder();
         }
 
         function saveFoodDB(){
             localStorage.setItem('foodDB',JSON.stringify(foodDB));
             renderFoodTable();
             renderFoodSelect();
+        }
+
+        function saveDayWeight(){
+            const d = document.getElementById('pickDate').value;
+            if(!d) return alert('请先选择日期！');
+            const w = parseFloat(document.getElementById('dayWeight').value);
+            if(isNaN(w) || w <= 0) return alert('请输入有效体重');
+            
+            weightData[d] = w;
+            localStorage.setItem('weightData', JSON.stringify(weightData));
+            alert('体重保存成功！');
+            loadDay(d);
         }
 
         function loadHistory(){
@@ -593,6 +768,7 @@
         }
 
         function loadDay(date){
+            document.getElementById('pickDate').value = date;
             const data=JSON.parse(localStorage.getItem(date))||[];
             const b=document.getElementById('historyBody');
             b.innerHTML='';
@@ -605,7 +781,9 @@
                     <td>${i.c}</td><td>${i.p}</td><td>${i.f}</td><td>${i.cal}</td>
                 </tr>`;
             });
-            document.getElementById('historyTitle').innerText=`${date} 记录`;
+            const w = weightData[date] || '';
+            document.getElementById('dayWeight').value = w;
+            document.getElementById('historyTitle').innerText=`${date} 记录 | 体重：${w ? w+'kg' : '未记录'}`;
             document.getElementById('hC').innerText=tc.toFixed(1);
             document.getElementById('hP').innerText=tp.toFixed(1);
             document.getElementById('hF').innerText=tf.toFixed(1);
@@ -622,6 +800,8 @@
             const d=document.getElementById('pickDate').value;
             if(!d||!confirm('删除该日所有记录？'))return;
             localStorage.removeItem(d);
+            delete weightData[d];
+            localStorage.setItem('weightData', JSON.stringify(weightData));
             historyDates=historyDates.filter(x=>x!==d);
             localStorage.setItem('historyDates',JSON.stringify(historyDates));
             loadHistory();
@@ -631,9 +811,10 @@
         function exportHistory(){
             const d=document.getElementById('pickDate').value||today;
             const data=JSON.parse(localStorage.getItem(d))||[];
+            const w = weightData[d] || '';
             if(data.length===0)return alert('无记录');
-            const arr=[['餐次','食物','重量','碳水','蛋白','脂肪','热量']];
-            data.forEach(i=>arr.push([i.meal,i.food,i.weight,i.c,i.p,i.f,i.cal]));
+            const arr=[['日期','餐次','食物','重量','碳水','蛋白','脂肪','热量','体重(kg)']];
+            data.forEach(i=>arr.push([d,i.meal,i.food,i.weight,i.c,i.p,i.f,i.cal,w]));
             const wb=XLSX.utils.book_new();
             const ws=XLSX.utils.aoa_to_sheet(arr);
             XLSX.utils.book_append_sheet(wb,ws,'记录');
@@ -649,7 +830,9 @@
             });
             
             historyDates = [];
+            weightData = {};
             localStorage.setItem('historyDates', JSON.stringify(historyDates));
+            localStorage.setItem('weightData', JSON.stringify(weightData));
             
             loadHistory();
             loadDay(today);
@@ -658,7 +841,9 @@
 
         function exportFoodDB(){
             const data=[['食物名称','碳水','蛋白质','脂肪']];
-            for(let n in foodDB)data.push([n,foodDB[n].carbs,foodDB[n].protein,foodDB[n].fat]);
+            foodOrder.forEach(n => {
+                if(foodDB[n]) data.push([n,foodDB[n].carbs,foodDB[n].protein,foodDB[n].fat]);
+            });
             const wb=XLSX.utils.book_new();
             const ws=XLSX.utils.aoa_to_sheet(data);
             XLSX.utils.book_append_sheet(wb,ws,'食物库');
@@ -683,11 +868,114 @@
                         };
                     });
                     foodDB=newDB;
+                    foodOrder=Object.keys(foodDB);
                     saveFoodDB();
+                    saveFoodOrder();
                     alert('导入成功');
                 };
                 reader.readAsArrayBuffer(file);
             };
+        }
+
+        // ==============================================
+        // 第四页：体重表格（可编辑）
+        // ==============================================
+        function refreshWeightTable(){
+            const b = document.getElementById('weightBody');
+            b.innerHTML = '';
+            
+            // 按日期倒序排列
+            let arr = [];
+            for(let d in weightData){
+                arr.push({date:d, w:weightData[d]});
+            }
+            arr.sort((a,b)=>b.date.localeCompare(a.date));
+
+            arr.forEach(item=>{
+                b.innerHTML += `
+                <tr>
+                    <td>${item.date}</td>
+                    <td contenteditable="true" onblur="updateWeight('${item.date}',this)">${item.w}</td>
+                    <td><button class="delete-btn" onclick="delWeight('${item.date}')">删除</button></td>
+                </tr>`;
+            });
+        }
+
+        // 修改体重
+        function updateWeight(date, el){
+            const val = parseFloat(el.innerText);
+            if(isNaN(val) || val <= 0){
+                el.innerText = weightData[date];
+                return;
+            }
+            weightData[date] = val;
+            localStorage.setItem('weightData', JSON.stringify(weightData));
+            renderAllCharts();
+        }
+
+        // 删除体重记录
+        function delWeight(date){
+            if(!confirm('删除该体重记录？')) return;
+            delete weightData[date];
+            localStorage.setItem('weightData', JSON.stringify(weightData));
+            refreshWeightTable();
+            renderAllCharts();
+        }
+
+        // ==============================
+        // 体重趋势图
+        // ==============================
+        function getSortedWeightData(){
+            let arr = [];
+            for(let d in weightData){
+                arr.push({date:d, w:weightData[d]});
+            }
+            arr.sort((a,b)=>a.date.localeCompare(b.date));
+            return arr;
+        }
+
+        function renderAllCharts(){
+            // 先销毁旧图表（防止重叠）
+            Chart.instances.forEach(ins => ins.destroy());
+
+            const list = getSortedWeightData();
+            if(list.length < 2){
+                return;
+            }
+
+            const dates = list.map(i=>i.date);
+            const weights = list.map(i=>i.w);
+            const diffs = [];
+            const percents = [];
+
+            for(let i=1; i<list.length; i++){
+                const prev = list[i-1].w;
+                const curr = list[i].w;
+                const d = (curr - prev).toFixed(2);
+                const p = (((curr - prev)/prev)*100).toFixed(2);
+                diffs.push(d);
+                percents.push(p);
+            }
+
+            const dateLabels = dates.slice(1);
+
+            // 图表1：体重数值
+            new Chart(document.getElementById('chartWeight'), {
+                type: 'line',
+                data: { labels: dates, datasets: [{label: '体重(kg)', data: weights, borderColor:'#3498db', fill:false}] }
+            });
+
+            // 图表2：涨跌绝对值
+            new Chart(document.getElementById('chartDiff'), {
+                type: 'bar',
+                data: { labels: dateLabels, datasets: [{label: '涨跌(kg)', data: diffs, backgroundColor:'#2ecc71'}] }
+            });
+
+            // 图表3：涨跌百分比
+            new Chart(document.getElementById('chartPercent'), {
+                type: 'bar',
+                data: { labels: dateLabels, datasets: [{label: '涨跌(%)', data: percents, backgroundColor:'#e74c3c'}] }
+            });
         }
     </script>
 </body>
