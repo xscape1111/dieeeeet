@@ -374,7 +374,8 @@
             <label class="btn btn-warning"><input type="file" id="importFile" class="file-input" accept=".xlsx">导入Excel</label>
         </div>
         <table id="foodTable">
-            <thead><tr><th>食物名称</th><th>碳水</th><th>蛋白质</th><th>脂肪</th><th>操作</th></tr></thead>
+            <thead><tr><th>食物名称</th><th>碳水</th><th>蛋白质</th><th>脂肪</th><th>操作</th></tr>
+            </thead>
             <tbody id="foodBody"></tbody>
         </table>
     </div>
@@ -403,6 +404,7 @@
                 <button class="btn" onclick="selectDate()">查看该日记录</button>
                 <button class="btn btn-danger" onclick="delSelectedDay()">删除该日记录</button>
                 <button class="btn btn-success" onclick="exportHistory()">导出该日记录</button>
+                <label class="btn btn-warning"><input type="file" id="importHistoryFile" class="file-input" accept=".xlsx">导入历史记录</label>
                 <button class="btn btn-danger" onclick="clearAllHistory()">清空所有历史</button>
             </div>
 
@@ -425,7 +427,7 @@
             <h3 class="card-title">该日统计</h3>
             <div class="stats-grid">
                 <div class="stat-item"><div class="stat-label">碳水(g)</div><div class="stat-value" id="hC">0</div></div>
-                <div class="stat-item"><div class="stat-label">蛋白质(g)</div><div class="stat-value" id="hP">0</div></div>
+                <div class="stat-label"><div class="stat-label">蛋白质(g)</div><div class="stat-value" id="hP">0</div></div>
                 <div class="stat-item"><div class="stat-label">脂肪(g)</div><div class="stat-value" id="hF">0</div></div>
                 <div class="stat-item"><div class="stat-label">热量(kcal)</div><div class="stat-value" id="hCal">0</div></div>
             </div>
@@ -451,10 +453,10 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script>
-        // ====================== 云同步配置（已填好你的信息）======================
+        // ====================== 云同步配置 ======================
         const GIST_ID = "ae9bf4bd71cf377b4f045ca5f3f7a8c5";
-        const GITHUB_TOKEN = ""; // 无需填写，只读公开即可同步
-        // ======================================================================
+        const GITHUB_TOKEN = "";
+        // ======================================================
 
         let today = new Date().toISOString().split('T')[0];
         let foodDB = {}, foodOrder = [], quickFoods = [];
@@ -465,7 +467,8 @@
 
         window.onload = async function () {
             showDate();
-            await syncFromCloud();
+            loadLocalData(); // 先加载本地数据（保证刷新不丢）
+            await syncFromCloud(); // 再同步云端（合并数据）
             renderFoodSelect();
             renderQuickList();
             refreshRecordTable();
@@ -473,6 +476,7 @@
             renderFoodTable();
             bindDragSort();
             bindImport();
+            bindImportHistory();
         };
 
         // 同步提示
@@ -483,25 +487,62 @@
             setTimeout(() => bar.style.display = "none", 2200);
         }
 
-        // 从云端拉取数据
+        // 从云端拉取 → 合并到本地（不会清空！）
         async function syncFromCloud() {
             try {
                 showSync("正在从云端同步数据...");
                 const res = await fetch(`https://api.github.com/gists/${GIST_ID}`);
                 const data = await res.json();
                 const json = JSON.parse(data.files['data.json'].content);
-                
-                foodDB = json.foodDB || {};
-                foodOrder = json.foodOrder || [];
-                quickFoods = json.quickFoods || [];
-                weightData = json.weightData || {};
-                historyDates = json.historyDates || [];
-                
-                records = json.records?.[today] || [];
-                showSync("✅ 同步完成！");
+
+                // 合并云端数据 → 不覆盖本地已有数据
+                if (json.foodDB && Object.keys(json.foodDB).length > 0) {
+                    foodDB = { ...foodDB, ...json.foodDB };
+                }
+                if (json.foodOrder && json.foodOrder.length > 0) {
+                    foodOrder = Array.from(new Set([...foodOrder, ...json.foodOrder]));
+                }
+                if (json.quickFoods && json.quickFoods.length > 0) {
+                    quickFoods = [...quickFoods, ...json.quickFoods];
+                }
+                if (json.weightData && Object.keys(json.weightData).length > 0) {
+                    weightData = { ...weightData, ...json.weightData };
+                }
+                if (json.historyDates && json.historyDates.length > 0) {
+                    historyDates = Array.from(new Set([...historyDates, ...json.historyDates]));
+                }
+
+                // 合并记录
+                if (json.records) {
+                    for (let date in json.records) {
+                        let cloudRecords = json.records[date] || [];
+                        let localRecords = JSON.parse(localStorage.getItem(date)) || [];
+
+                        let merged = [...localRecords, ...cloudRecords];
+                        let uniqueIds = new Set();
+                        merged = merged.filter(item => {
+                            if (uniqueIds.has(item.id)) return false;
+                            uniqueIds.add(item.id);
+                            return true;
+                        });
+
+                        localStorage.setItem(date, JSON.stringify(merged));
+                        if (!historyDates.includes(date)) historyDates.push(date);
+                    }
+                }
+
+                records = JSON.parse(localStorage.getItem(today)) || [];
+
+                // 保存合并后的数据到本地
+                localStorage.setItem('foodDB', JSON.stringify(foodDB));
+                localStorage.setItem('foodOrder', JSON.stringify(foodOrder));
+                localStorage.setItem('quickFoods', JSON.stringify(quickFoods));
+                localStorage.setItem('weightData', JSON.stringify(weightData));
+                localStorage.setItem('historyDates', JSON.stringify(historyDates));
+
+                showSync("✅ 同步完成！数据已合并");
             } catch (e) {
-                showSync("⚠️ 同步失败，使用本地缓存");
-                loadLocalData();
+                showSync("⚠️ 同步失败，使用本地数据");
             }
         }
 
@@ -512,7 +553,7 @@
                     files: {
                         "data.json": {
                             content: JSON.stringify({
-                                records: { [today]: records, ...getAllHistoryRecords() },
+                                records: getAllHistoryRecords(),
                                 foodDB, foodOrder, quickFoods, weightData, historyDates
                             })
                         }
@@ -529,8 +570,13 @@
             }
         }
 
+        // 本地加载（修复核心：永远优先加载本地，不会清空）
         function loadLocalData() {
-            foodDB = JSON.parse(localStorage.getItem('foodDB')) || {"白米饭":{carbs:28,protein:2.7,fat:0.3},"鸡胸肉":{carbs:0,protein:23,fat:1},"鸡蛋":{carbs:1,protein:13,fat:10}};
+            foodDB = JSON.parse(localStorage.getItem('foodDB')) || {
+                "白米饭":{carbs:28,protein:2.7,fat:0.3},
+                "鸡胸肉":{carbs:0,protein:23,fat:1},
+                "鸡蛋":{carbs:1,protein:13,fat:10}
+            };
             foodOrder = JSON.parse(localStorage.getItem('foodOrder')) || Object.keys(foodDB);
             quickFoods = JSON.parse(localStorage.getItem('quickFoods')) || [];
             weightData = JSON.parse(localStorage.getItem('weightData')) || {};
@@ -543,6 +589,7 @@
             historyDates.forEach(d => {
                 all[d] = JSON.parse(localStorage.getItem(d)) || [];
             });
+            all[today] = records;
             return all;
         }
 
@@ -1046,6 +1093,64 @@
                     renderFoodSelect();
                     saveToCloud();
                     alert('导入成功');
+                };
+                reader.readAsArrayBuffer(file);
+            };
+        }
+
+        // 历史记录批量导入
+        function bindImportHistory() {
+            document.getElementById('importHistoryFile').onchange = async e => {
+                const file = e.target.files[0];
+                if (!file) return;
+                if (!confirm('确定导入Excel历史记录？会自动按日期合并！')) return;
+
+                const reader = new FileReader();
+                reader.onload = async ev => {
+                    try {
+                        const wb = XLSX.read(ev.target.result, { type: 'array' });
+                        const json = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+                        
+                        let dayMap = {};
+
+                        json.forEach(row => {
+                            const date = row['日期'] || '';
+                            const meal = row['餐次'] || '早餐';
+                            const food = row['食物'] || '';
+                            const weight = parseInt(row['重量']) || 0;
+                            if (!date || !food || weight < 1) return;
+
+                            const c = parseFloat(row['碳水']) || 0;
+                            const p = parseFloat(row['蛋白']) || 0;
+                            const f = parseFloat(row['脂肪']) || 0;
+                            const cal = parseFloat(row['热量']) || 0;
+
+                            if (!dayMap[date]) dayMap[date] = [];
+                            dayMap[date].push({
+                                id: Date.now() + Math.random(),
+                                meal, food, weight,
+                                c, p, f, cal
+                            });
+                        });
+
+                        for (let date in dayMap) {
+                            let exist = JSON.parse(localStorage.getItem(date)) || [];
+                            let list = [...exist, ...dayMap[date]];
+                            list.sort((a, b) => mealOrder[a.meal] - mealOrder[b.meal]);
+                            localStorage.setItem(date, JSON.stringify(list));
+
+                            if (!historyDates.includes(date)) {
+                                historyDates.push(date);
+                            }
+                        }
+
+                        localStorage.setItem('historyDates', JSON.stringify(historyDates));
+                        loadHistory();
+                        await saveToCloud();
+                        alert('✅ 历史记录导入完成！自动按日期归类');
+                    } catch (err) {
+                        alert('❌ 导入失败：格式不正确');
+                    }
                 };
                 reader.readAsArrayBuffer(file);
             };
