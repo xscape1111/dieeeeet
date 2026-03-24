@@ -309,6 +309,12 @@
             margin-bottom: 30px;
             position: relative;
         }
+        .weight-tip {
+            color: #3498db;
+            font-size: 14px;
+            margin-left: 10px;
+            font-weight: bold;
+        }
     </style>
 </head>
 
@@ -417,19 +423,22 @@
 
             <div class="date-list" id="dateList"></div>
             <h4 style="margin:10px 0" id="historyTitle">选择日期查看记录</h4>
+            
+            <!-- 该日统计 已移到此处 -->
+            <div class="stats-card" style="margin:16px 0;">
+                <h3 class="card-title">该日统计</h3>
+                <div class="stats-grid">
+                    <div class="stat-item"><div class="stat-label">碳水(g)</div><div class="stat-value" id="hC">0</div></div>
+                    <div class="stat-item"><div class="stat-label">蛋白质(g)</div><div class="stat-value" id="hP">0</div></div>
+                    <div class="stat-item"><div class="stat-label">脂肪(g)</div><div class="stat-value" id="hF">0</div></div>
+                    <div class="stat-item"><div class="stat-label">热量(kcal)</div><div class="stat-value" id="hCal">0</div></div>
+                </div>
+            </div>
+
             <table>
                 <thead><tr><th>餐次</th><th>食物</th><th>重量</th><th>碳水</th><th>蛋白</th><th>脂肪</th><th>热量</th><th>操作</th></tr></thead>
                 <tbody id="historyBody"></tbody>
             </table>
-        </div>
-        <div class="stats-card">
-            <h3 class="card-title">该日统计</h3>
-            <div class="stats-grid">
-                <div class="stat-item"><div class="stat-label">碳水(g)</div><div class="stat-value" id="hC">0</div></div>
-                <div class="stat-item"><div class="stat-label">蛋白质(g)</div><div class="stat-value" id="hP">0</div></div>
-                <div class="stat-item"><div class="stat-label">脂肪(g)</div><div class="stat-value" id="hF">0</div></div>
-                <div class="stat-item"><div class="stat-label">热量(kcal)</div><div class="stat-value" id="hCal">0</div></div>
-            </div>
         </div>
     </div>
 
@@ -796,6 +805,17 @@
             refreshHistoryStats();
         }
 
+        // 自动计算第二天体重涨跌并显示
+        function getNextDayChange(date){
+            const sorted = getSortedWeightData();
+            let idx = sorted.findIndex(x => x.date === date);
+            if(idx === -1 || idx === sorted.length -1) return "";
+            const curr = sorted[idx].w;
+            const next = sorted[idx+1].w;
+            const diff = (next - curr).toFixed(1);
+            return diff >= 0 ? `+${diff}` : diff;
+        }
+
         function refreshHistoryTable(){
             const b = document.getElementById('historyBody');
             b.innerHTML = '';
@@ -808,8 +828,11 @@
                 </tr>`;
             });
             const w = weightData[currentEditDate] || '';
+            const tip = getNextDayChange(currentEditDate);
+            const tipHtml = tip ? `<span class="weight-tip">第二天涨跌：${tip}kg</span>` : "";
             document.getElementById('dayWeight').value = w;
             document.getElementById('historyTitle').innerText=`${currentEditDate} 记录 | 体重：${w ? w+'kg' : '未记录'}`;
+            if(tipHtml) document.getElementById('historyTitle').innerHTML += tipHtml;
         }
 
         async function changeHistoryMeal(id, newMeal){
@@ -887,6 +910,7 @@
             alert('✅ 所有历史数据已清空！');
         }
 
+        // 保存体重后自动刷新前一天标注
         async function saveDayWeight(){
             const d = document.getElementById('pickDate').value;
             if(!d) return alert('请先选择日期！');
@@ -896,6 +920,7 @@
             localStorage.setItem('weightData', JSON.stringify(weightData));
             alert('体重保存成功！');
             loadDay(d);
+            renderAllCharts();
             await cloudSave();
         }
 
