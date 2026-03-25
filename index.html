@@ -316,7 +316,6 @@
             font-weight: bold;
         }
 
-        /* 日程表样式 - 可滚动 */
         .calendar-container {
             display: grid;
             grid-template-columns: repeat(7, 1fr);
@@ -347,7 +346,6 @@
             transform: scale(1.03);
         }
 
-        /* 今日高亮样式 - 紫色边框版 */
         .calendar-day.today {
             border: 5px solid #9c27b0 !important;
             box-shadow: 0 0 0 3px #ce93d8, 0 5px 15px rgba(156, 39, 176, 0.4) !important;
@@ -370,13 +368,11 @@
             font-weight: 50;
         }
 
-        /* 训练背景颜色 */
         .day-rest { background: #95a5a6; }
         .day-back { background: #e74c3c; }
         .day-chest { background: #f39c12; }
         .day-leg { background: #3498db; }
 
-        /* 弹窗遮罩 */
         .modal-overlay {
             position: fixed;
             top: 0; left: 0;
@@ -538,7 +534,6 @@
         </div>
     </div>
 
-    <!-- 日程表页面 -->
     <div id="schedule" class="page">
         <div class="table-card">
             <h3 class="card-title">训练日程表</h3>
@@ -550,7 +545,6 @@
         </div>
     </div>
 
-    <!-- 训练编辑弹窗 -->
     <div class="modal-overlay" id="trainModal">
         <div class="modal-box">
             <h3 id="modalDate" style="margin-bottom:16px;">修改训练</h3>
@@ -578,30 +572,47 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-    <script>
-        // ====================== 云同步配置 ======================
-        const GAS_URL = "YOUR_GAS_URL";
-        // ======================================================
+    <!-- 改用兼容版 Firebase CDN，避免模块问题 -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
 
+    <script>
+        // 先初始化所有变量，避免 "Cannot access before initialization" 错误
         let today = new Date().toISOString().split('T')[0];
         let foodDB = {}, foodOrder = [], quickFoods = [];
         let records = [], weightData = {}, historyDates = [];
         let currentEditDate = "", currentEditMeal = "早餐", currentEditRecords = [];
         let selectedMeal = "早餐";
         const mealOrder = { "早餐":1, "午餐":2, "晚餐":3, "加餐":4 };
-
-        // 训练计划配置
         const TRAIN_PLAN = ["背","胸","休息","腿","背","休息","胸","腿","休息"];
-        let userTrain = JSON.parse(localStorage.getItem('userTrain') || '{}');
+        let userTrain = {};
 
-        // 图表实例存储
         let weightChartInstance = null;
         let diffChartInstance = null;
         let percentChartInstance = null;
 
+        // Firebase 配置
+        const firebaseConfig = {
+            apiKey: "AIzaSyA7g8Ecf5GKVfG0B4G5lV5kGdQxZgEaX70",
+            authDomain: "diet-record-365.firebaseapp.com",
+            databaseURL: "https://diet-record-365-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "diet-record-365",
+            storageBucket: "diet-record-365.appspot.com",
+            messagingSenderId: "1096254034601",
+            appId: "1:1096254034601:web:2f9c8a1b7c5d9e0f8a7b6c"
+        };
+
+        // 初始化 Firebase
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        const cloudRef = db.ref("dietAppData");
+
         window.onload = async function () {
             showDate();
-            await cloudLoad();
+            loadLocalDefault(); // 先加载本地数据，保证旧数据可见
+            await saveToCloud();   // 再同步到云端
+            listenCloudChange();   // 开启实时同步
+
             renderFoodSelect();
             renderQuickList();
             refreshRecordTable();
@@ -613,7 +624,6 @@
             showTodayTrain();
         };
 
-        // 显示顶部日期 + 当日训练
         function showDate() {
             const d = new Date();
             const weeks = ['一','二','三','四','五','六','日'];
@@ -624,7 +634,6 @@
             document.getElementById('currentDate').innerText = dateStr + train;
         }
 
-        // 获取某天训练（自定义优先）
         function getDayTrain(date) {
             if(userTrain[date]) return userTrain[date];
             const s = new Date('2026-03-16');
@@ -635,59 +644,40 @@
             return TRAIN_PLAN[idx];
         }
 
-        // 顶部显示今日训练
         function showTodayTrain() {
             showDate();
         }
 
-        // 渲染日历（可滚动 + 今日高亮）
         function renderCalendar() {
             const box = document.getElementById('calendar');
             box.innerHTML = '';
-
-            // 起始：2026-03-21前第一个周一 = 2026-03-16
             const start = new Date('2026-03-16');
             const end = new Date('2026-06-28');
             let arr = [];
-
             for(let d = new Date(start); d <= end; d.setDate(d.getDate()+1)) {
                 arr.push(d.toISOString().split('T')[0]);
             }
-
             arr.forEach(dateStr => {
                 const day = new Date(dateStr);
                 const weeks = ['一','二','三','四','五','六','日'];
                 const dayNum = day.getDay();
                 const idx = dayNum === 0 ? 6 : dayNum - 1;
                 const week = `周${weeks[idx]}`;
-
                 const train = getDayTrain(dateStr);
                 const isToday = dateStr === today;
-
                 const el = document.createElement('div');
                 el.className = 'calendar-day';
-                
-                // 训练颜色
                 if(train.includes('休息')) el.classList.add('day-rest');
                 else if(train.includes('背')) el.classList.add('day-back');
                 else if(train.includes('胸')) el.classList.add('day-chest');
                 else if(train.includes('腿')) el.classList.add('day-leg');
-
-                // 今日高亮
                 if(isToday) el.classList.add('today');
-                
                 el.onclick = () => openTrainModal(dateStr);
-
-                el.innerHTML = `
-                    <div class="date">${dateStr.slice(5)}</div>
-                    <div class="week">${week}</div>
-                    <div class="train">${train}</div>
-                `;
+                el.innerHTML = `<div class="date">${dateStr.slice(5)}</div><div class="week">${week}</div><div class="train">${train}</div>`;
                 box.appendChild(el);
             });
         }
 
-        // 打开编辑弹窗
         let editDate = '';
         function openTrainModal(date) {
             editDate = date;
@@ -703,14 +693,13 @@
             document.getElementById('trainModal').style.display = 'none';
         }
 
-        // 保存自定义训练
-        function saveTrainEdit() {
+        async function saveTrainEdit() {
             const type = document.getElementById('editTrainType').value;
             const aero = document.getElementById('editAerobic').checked;
             let val = type;
             if(aero && type !== '休息') val += ' + 有氧';
             userTrain[editDate] = val;
-            localStorage.setItem('userTrain', JSON.stringify(userTrain));
+            await saveToCloud();
             closeTrainModal();
             renderCalendar();
             showDate();
@@ -720,70 +709,57 @@
             const bar = document.getElementById("syncBar");
             bar.innerText = msg;
             bar.style.display = "block";
-            setTimeout(() => bar.style.display = "none", 2000);
+            setTimeout(() => bar.style.display = "none", 2200);
         }
 
-        // 从云端加载
-        async function cloudLoad() {
-            try {
-                showSync("正在从云端同步数据...");
-                const res = await fetch(GAS_URL + "?action=load");
-                const text = await res.text();
-                if (!text || text === "error") throw new Error("云端无数据");
-
-                const data = JSON.parse(text);
-                foodDB = data.foodDB || foodDB;
-                foodOrder = data.foodOrder || foodOrder;
-                quickFoods = data.quickFoods || quickFoods;
-                weightData = data.weightData || {};
-                historyDates = data.historyDates || [];
-                records = data.records?.[today] || [];
-                userTrain = data.userTrain || userTrain;
-
-                localStorage.setItem("foodDB", JSON.stringify(foodDB));
-                localStorage.setItem("foodOrder", JSON.stringify(foodOrder));
-                localStorage.setItem("quickFoods", JSON.stringify(quickFoods));
-                localStorage.setItem("weightData", JSON.stringify(weightData));
-                localStorage.setItem("historyDates", JSON.stringify(historyDates));
-                localStorage.setItem("userTrain", JSON.stringify(userTrain));
-                localStorage.setItem(today, JSON.stringify(records));
-
-                showSync("✅ 同步完成");
-            } catch (e) {
-                loadLocalData();
-                showSync("⚠️ 使用本地数据");
-            }
+        function listenCloudChange() {
+            cloudRef.on('value', (snapshot) => {
+                const data = snapshot.val();
+                if (!data) return;
+                foodDB = { ...foodDB, ...(data.foodDB || {}) };
+                foodOrder = [...new Set([...foodOrder, ...(data.foodOrder || [])])];
+                quickFoods = [...quickFoods, ...(data.quickFoods || [])];
+                weightData = { ...weightData, ...(data.weightData || {}) };
+                historyDates = [...new Set([...historyDates, ...(data.historyDates || [])])];
+                userTrain = { ...userTrain, ...(data.userTrain || {}) };
+                records = data.records?.[today] || records;
+                refreshAllViews();
+                showSync("✅ 数据已实时同步");
+            });
         }
 
-        // 保存到云端
-        async function cloudSave() {
+        async function saveToCloud() {
             try {
-                const payload = {
-                    foodDB, foodOrder, quickFoods, weightData, historyDates, userTrain,
-                    records: getAllHistoryRecords()
-                };
-                await fetch(GAS_URL + "?action=save&data=" + encodeURIComponent(JSON.stringify(payload)));
+                const allRecords = {};
+                historyDates.forEach(d => { allRecords[d] = JSON.parse(localStorage.getItem(d)) || []; });
+                allRecords[today] = records;
+                await cloudRef.set({ foodDB, foodOrder, quickFoods, weightData, historyDates, userTrain, records: allRecords });
                 showSync("✅ 已保存到云端");
             } catch (e) {
                 showSync("⚠️ 同步失败");
             }
         }
 
-        function loadLocalData() {
+        function loadLocalDefault() {
             foodDB = JSON.parse(localStorage.getItem('foodDB')) || {"白米饭":{carbs:28,protein:2.7,fat:0.3},"鸡胸肉":{carbs:0,protein:23,fat:1},"鸡蛋":{carbs:1,protein:13,fat:10}};
             foodOrder = JSON.parse(localStorage.getItem('foodOrder')) || Object.keys(foodDB);
             quickFoods = JSON.parse(localStorage.getItem('quickFoods')) || [];
             weightData = JSON.parse(localStorage.getItem('weightData')) || {};
             historyDates = JSON.parse(localStorage.getItem('historyDates')) || [];
-            userTrain = JSON.parse(localStorage.getItem('userTrain') || '{}');
+            userTrain = JSON.parse(localStorage.getItem('userTrain')) || {};
             records = JSON.parse(localStorage.getItem(today)) || [];
         }
 
-        function getAllHistoryRecords() {
-            let all = {};
-            historyDates.forEach(d => { all[d] = JSON.parse(localStorage.getItem(d)) || []; });
-            all[today] = records;
-            return all;
+        function refreshAllViews() {
+            renderFoodSelect();
+            renderQuickList();
+            refreshRecordTable();
+            calcTotal();
+            renderFoodTable();
+            loadHistory();
+            refreshWeightTable();
+            renderAllCharts();
+            renderCalendar();
         }
 
         function switchPage(page) {
@@ -835,8 +811,10 @@
         async function saveToday() {
             sortRecordsByMeal(records);
             localStorage.setItem(today, JSON.stringify(records));
-            if(!historyDates.includes(today)){ historyDates.push(today); localStorage.setItem('historyDates', JSON.stringify(historyDates)); }
-            refreshRecordTable(); calcTotal(); await cloudSave();
+            if(!historyDates.includes(today)){ historyDates.push(today); }
+            await saveToCloud();
+            refreshRecordTable();
+            calcTotal();
         }
 
         function sortRecordsByMeal(arr){ arr.sort((a,b)=> mealOrder[a.meal] - mealOrder[b.meal]); }
@@ -878,10 +856,9 @@
             const weight=+document.getElementById('quickWeight').value;
             if(!name||!food||!weight||weight<1)return alert('填写完整');
             quickFoods.push({id:Date.now(),name,food,weight});
-            localStorage.setItem('quickFoods',JSON.stringify(quickFoods));
+            await saveToCloud();
             renderQuickList();
             document.getElementById('quickName').value='';
-            await cloudSave();
         }
 
         function renderQuickList(){
@@ -898,10 +875,10 @@
                 del.onclick=async e=>{
                     e.stopPropagation();
                     quickFoods=quickFoods.filter(i=>i.id!==item.id);
-                    localStorage.setItem('quickFoods',JSON.stringify(quickFoods));
+                    await saveToCloud();
                     renderQuickList();
-                    await cloudSave();
                 };
+                div.appendChild(del);
                 box.appendChild(div);
             });
         }
@@ -940,9 +917,8 @@
                 const rows = tbody.querySelectorAll('tr');
                 foodOrder = [];
                 rows.forEach(r => { const name = r.cells[0].innerText.trim(); if(name) foodOrder.push(name); });
-                localStorage.setItem('foodOrder', JSON.stringify(foodOrder));
+                await saveToCloud();
                 renderFoodSelect();
-                await cloudSave();
                 draggingRow = null;
             });
         }
@@ -966,8 +942,9 @@
         async function updateFood(name,key,el){
             const val=parseFloat(el.innerText)||0;
             foodDB[name][key]=val;
-            localStorage.setItem('foodDB',JSON.stringify(foodDB));
-            renderFoodTable(); renderFoodSelect(); await cloudSave();
+            await saveToCloud();
+            renderFoodTable();
+            renderFoodSelect();
         }
 
         async function updateFoodName(el,oldName){
@@ -978,30 +955,28 @@
             const idx = foodOrder.indexOf(oldName);
             if(idx !== -1) foodOrder[idx] = newName;
             replaceFoodInAllRecords(oldName, newName);
-            localStorage.setItem('foodDB',JSON.stringify(foodDB));
-            localStorage.setItem('foodOrder',JSON.stringify(foodOrder));
-            renderFoodTable(); renderFoodSelect(); await cloudSave();
+            await saveToCloud();
+            renderFoodTable();
+            renderFoodSelect();
         }
 
         function replaceFoodInAllRecords(oldName, newName){
             records.forEach(r => { if(r.food === oldName) r.food = newName; });
-            localStorage.setItem(today, JSON.stringify(records));
             historyDates.forEach(date => {
                 let data = JSON.parse(localStorage.getItem(date)) || [];
                 data.forEach(item => { if(item.food === oldName) item.food = newName; });
                 localStorage.setItem(date, JSON.stringify(data));
             });
             quickFoods.forEach(q => { if(q.food === oldName) q.food = newName; });
-            localStorage.setItem('quickFoods', JSON.stringify(quickFoods));
         }
 
         async function deleteFood(name){
             if(!confirm(`删除${name}？`))return;
             delete foodDB[name];
             foodOrder = foodOrder.filter(n => n !== name);
-            localStorage.setItem('foodDB',JSON.stringify(foodDB));
-            localStorage.setItem('foodOrder',JSON.stringify(foodOrder));
-            renderFoodTable(); renderFoodSelect(); await cloudSave();
+            await saveToCloud();
+            renderFoodTable();
+            renderFoodSelect();
         }
 
         async function addNewFood(){
@@ -1009,9 +984,9 @@
             if(!name||foodDB[name])return;
             foodDB[name]={carbs:0,protein:0,fat:0};
             foodOrder.push(name);
-            localStorage.setItem('foodDB',JSON.stringify(foodDB));
-            localStorage.setItem('foodOrder',JSON.stringify(foodOrder));
-            renderFoodTable(); renderFoodSelect(); await cloudSave();
+            await saveToCloud();
+            renderFoodTable();
+            renderFoodSelect();
         }
 
         function selectHistoryMeal(meal){ currentEditMeal = meal;
@@ -1092,7 +1067,7 @@
         async function saveHistoryDay(){
             sortRecordsByMeal(currentEditRecords);
             localStorage.setItem(currentEditDate, JSON.stringify(currentEditRecords));
-            refreshHistoryTable(); refreshHistoryStats(); await cloudSave();
+            refreshHistoryTable(); refreshHistoryStats(); await saveToCloud();
         }
 
         function loadHistory(){
@@ -1115,20 +1090,16 @@
             if(!d||!confirm('删除该日所有记录？'))return;
             localStorage.removeItem(d);
             delete weightData[d];
-            localStorage.setItem('weightData', JSON.stringify(weightData));
             historyDates=historyDates.filter(x=>x!==d);
-            localStorage.setItem('historyDates',JSON.stringify(historyDates));
             currentEditDate = ''; currentEditRecords = [];
-            loadHistory(); refreshHistoryTable(); refreshHistoryStats(); await cloudSave();
+            loadHistory(); refreshHistoryTable(); refreshHistoryStats(); await saveToCloud();
         }
 
         async function clearAllHistory(){
             if(!confirm('⚠️ 确定要删除【所有日期】的全部记录吗？')) return;
             historyDates.forEach(date => { localStorage.removeItem(date); });
             historyDates = []; weightData = {}; currentEditDate = ''; currentEditRecords = [];
-            localStorage.setItem('historyDates', JSON.stringify(historyDates));
-            localStorage.setItem('weightData', JSON.stringify(weightData));
-            loadHistory(); refreshHistoryTable(); refreshHistoryStats(); await cloudSave();
+            loadHistory(); refreshHistoryTable(); refreshHistoryStats(); await saveToCloud();
             alert('✅ 所有历史数据已清空！');
         }
 
@@ -1138,11 +1109,10 @@
             const w = parseFloat(document.getElementById('dayWeight').value);
             if(isNaN(w) || w <= 0) return alert('请输入有效体重');
             weightData[d] = w;
-            localStorage.setItem('weightData', JSON.stringify(weightData));
             alert('体重保存成功！');
             loadDay(d);
             renderAllCharts();
-            await cloudSave();
+            await saveToCloud();
         }
 
         function refreshWeightTable(){
@@ -1166,15 +1136,13 @@
             const val = parseFloat(el.innerText);
             if(isNaN(val) || val <= 0){ el.innerText = weightData[date]; return; }
             weightData[date] = val;
-            localStorage.setItem('weightData', JSON.stringify(weightData));
-            renderAllCharts(); await cloudSave();
+            renderAllCharts(); await saveToCloud();
         }
 
         async function delWeight(date){
             if(!confirm('删除该体重记录？')) return;
             delete weightData[date];
-            localStorage.setItem('weightData', JSON.stringify(weightData));
-            refreshWeightTable(); renderAllCharts(); await cloudSave();
+            refreshWeightTable(); renderAllCharts(); await saveToCloud();
         }
 
         function getSortedWeightData(){
@@ -1265,7 +1233,7 @@
             const arr=[['日期','餐次','食物','重量','碳水','蛋白','脂肪','热量','体重(kg)']];
             data.forEach(i=>arr.push([d,i.meal,i.food,i.weight,i.c,i.p,i.f,i.cal,w]));
             const wb=XLSX.utils.book_new();
-            const ws=XLSX.utils.sheet_to_json(arr, {header:1});
+            const ws=XLSX.utils.aoa_to_sheet(arr);
             XLSX.utils.book_append_sheet(wb,ws,'记录');
             XLSX.writeFile(wb,`${d}饮食记录.xlsx`);
         }
@@ -1274,7 +1242,7 @@
             const data=[['食物名称','碳水','蛋白质','脂肪']];
             foodOrder.forEach(n => { if(foodDB[n]) data.push([n,foodDB[n].carbs,foodDB[n].protein,foodDB[n].fat]); });
             const wb=XLSX.utils.book_new();
-            const ws=XLSX.utils.sheet_to_json(data, {header:1});
+            const ws=XLSX.utils.aoa_to_sheet(data);
             XLSX.utils.book_append_sheet(wb,ws,'食物库');
             XLSX.writeFile(wb,'食物库.xlsx');
         }
@@ -1294,9 +1262,7 @@
                     });
                     foodDB=newDB;
                     foodOrder=Object.keys(foodDB);
-                    localStorage.setItem('foodDB',JSON.stringify(foodDB));
-                    localStorage.setItem('foodOrder',JSON.stringify(foodOrder));
-                    renderFoodTable(); renderFoodSelect(); cloudSave(); alert('导入成功');
+                    renderFoodTable(); renderFoodSelect(); saveToCloud(); alert('导入成功');
                 };
                 reader.readAsArrayBuffer(file);
             };
@@ -1319,32 +1285,4 @@
                             const meal = row['餐次'] || '早餐';
                             const food = row['食物'] || '';
                             const weight = parseInt(row['重量']) || 0;
-                            if (!date || !food || weight < 1) return;
-                            const c = parseFloat(row['碳水']) || 0;
-                            const p = parseFloat(row['蛋白']) || 0;
-                            const f = parseFloat(row['脂肪']) || 0;
-                            const cal = parseFloat(row['热量']) || 0;
-                            if (!dayMap[date]) dayMap[date] = [];
-                            dayMap[date].push({id:Date.now()+Math.random(), meal, food, weight, c, p, f, cal});
-                        });
-                        for (let date in dayMap) {
-                            let exist = JSON.parse(localStorage.getItem(date)) || [];
-                            let list = [...exist, ...dayMap[date]];
-                            list.sort((a, b) => mealOrder[a.meal] - mealOrder[b.meal]);
-                            localStorage.setItem(date, JSON.stringify(list));
-                            if (!historyDates.includes(date)) historyDates.push(date);
-                        }
-                        localStorage.setItem('historyDates', JSON.stringify(historyDates));
-                        loadHistory();
-                        await cloudSave();
-                        alert('✅ 历史记录导入完成！自动按日期归类');
-                    } catch (err) {
-                        alert('❌ 导入失败：格式不正确');
-                    }
-                };
-                reader.readAsArrayBuffer(file);
-            };
-        }
-    </script>
-</body>
-</html>
+                            if (!
