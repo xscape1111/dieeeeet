@@ -31,7 +31,7 @@
             color: #555;
             font-size: 17px;
             margin-bottom: 20px;
-            font-weight: 500;
+            font-weight: 50;
         }
 
         .sync-bar {
@@ -309,6 +309,92 @@
             margin-bottom: 30px;
             position: relative;
         }
+        .weight-tip {
+            color: #3498db;
+            font-size: 14px;
+            margin-left: 10px;
+            font-weight: bold;
+        }
+
+        /* 日程表样式 - 可滚动 */
+        .calendar-container {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 10px;
+            margin-top: 20px;
+            max-height: 600px;
+            overflow-y: auto;
+            padding: 10px;
+            border: 1px solid #eee;
+            border-radius: 8px;
+        }
+        .calendar-day {
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+            box-shadow: 0 1px 5px rgba(0,0,0,0.1);
+            cursor: pointer;
+            transition: 0.2s;
+            min-height: 100px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            color: #fff;
+            font-weight: bold;
+        }
+        .calendar-day:hover {
+            opacity: 0.9;
+            transform: scale(1.03);
+        }
+
+        /* 今日高亮样式 - 紫色边框版 */
+        .calendar-day.today {
+            border: 5px solid #9c27b0 !important;
+            box-shadow: 0 0 0 3px #ce93d8, 0 5px 15px rgba(156, 39, 176, 0.4) !important;
+            transform: scale(1.08);
+            position: relative;
+            z-index: 99;
+        }
+
+        .calendar-day .date {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 4px;
+        }
+        .calendar-day .week {
+            font-size: 12px;
+            margin-bottom: 6px;
+        }
+        .calendar-day .train {
+            font-size: 14px;
+            font-weight: 50;
+        }
+
+        /* 训练背景颜色 */
+        .day-rest { background: #95a5a6; }
+        .day-back { background: #e74c3c; }
+        .day-chest { background: #f39c12; }
+        .day-leg { background: #3498db; }
+
+        /* 弹窗遮罩 */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.4);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+        .modal-box {
+            background: white;
+            padding: 24px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 380px;
+            text-align: center;
+        }
     </style>
 </head>
 
@@ -322,6 +408,7 @@
         <div class="tab" onclick="switchPage('food')">食物数据库</div>
         <div class="tab" onclick="switchPage('history'); loadHistory()">历史记录</div>
         <div class="tab" onclick="switchPage('weightChart'); refreshWeightTable(); renderAllCharts()">体重趋势</div>
+        <div class="tab" onclick="switchPage('schedule'); renderCalendar()">日程表</div>
     </div>
 
     <div id="record" class="page active">
@@ -417,19 +504,21 @@
 
             <div class="date-list" id="dateList"></div>
             <h4 style="margin:10px 0" id="historyTitle">选择日期查看记录</h4>
+            
+            <div class="stats-card" style="margin:16px 0;">
+                <h3 class="card-title">该日统计</h3>
+                <div class="stats-grid">
+                    <div class="stat-item"><div class="stat-label">碳水(g)</div><div class="stat-value" id="hC">0</div></div>
+                    <div class="stat-item"><div class="stat-label">蛋白质(g)</div><div class="stat-value" id="hP">0</div></div>
+                    <div class="stat-item"><div class="stat-label">脂肪(g)</div><div class="stat-value" id="hF">0</div></div>
+                    <div class="stat-item"><div class="stat-label">热量(kcal)</div><div class="stat-value" id="hCal">0</div></div>
+                </div>
+            </div>
+
             <table>
                 <thead><tr><th>餐次</th><th>食物</th><th>重量</th><th>碳水</th><th>蛋白</th><th>脂肪</th><th>热量</th><th>操作</th></tr></thead>
                 <tbody id="historyBody"></tbody>
             </table>
-        </div>
-        <div class="stats-card">
-            <h3 class="card-title">该日统计</h3>
-            <div class="stats-grid">
-                <div class="stat-item"><div class="stat-label">碳水(g)</div><div class="stat-value" id="hC">0</div></div>
-                <div class="stat-item"><div class="stat-label">蛋白质(g)</div><div class="stat-value" id="hP">0</div></div>
-                <div class="stat-item"><div class="stat-label">脂肪(g)</div><div class="stat-value" id="hF">0</div></div>
-                <div class="stat-item"><div class="stat-label">热量(kcal)</div><div class="stat-value" id="hCal">0</div></div>
-            </div>
         </div>
     </div>
 
@@ -449,6 +538,44 @@
         </div>
     </div>
 
+    <!-- 日程表页面 -->
+    <div id="schedule" class="page">
+        <div class="table-card">
+            <h3 class="card-title">训练日程表</h3>
+            <div style="font-size:14px; color:#7f8c8d; margin-bottom:10px;">
+                训练计划：背 → 胸 → 休息 → 腿 → 背 → 休息 → 胸 → 腿 → 休息<br>
+                点击任意日期可修改训练内容（支持添加有氧）
+            </div>
+            <div class="calendar-container" id="calendar"></div>
+        </div>
+    </div>
+
+    <!-- 训练编辑弹窗 -->
+    <div class="modal-overlay" id="trainModal">
+        <div class="modal-box">
+            <h3 id="modalDate" style="margin-bottom:16px;">修改训练</h3>
+            <div class="form-group">
+                <div class="form-item">
+                    <label>训练内容</label>
+                    <select id="editTrainType">
+                        <option>休息</option>
+                        <option>背</option>
+                        <option>胸</option>
+                        <option>腿</option>
+                    </select>
+                </div>
+                <div class="form-item" style="flex-direction:row; align-items:center; gap:8px;">
+                    <label>添加有氧</label>
+                    <input type="checkbox" id="editAerobic">
+                </div>
+            </div>
+            <div style="display:flex; gap:10px; justify-content:center; margin-top:10px;">
+                <button class="btn" onclick="saveTrainEdit()">保存</button>
+                <button class="btn btn-danger" onclick="closeTrainModal()">取消</button>
+            </div>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script>
@@ -463,7 +590,11 @@
         let selectedMeal = "早餐";
         const mealOrder = { "早餐":1, "午餐":2, "晚餐":3, "加餐":4 };
 
-        // 图表实例存储（修复关键）
+        // 训练计划配置
+        const TRAIN_PLAN = ["背","胸","休息","腿","背","休息","胸","腿","休息"];
+        let userTrain = JSON.parse(localStorage.getItem('userTrain') || '{}');
+
+        // 图表实例存储
         let weightChartInstance = null;
         let diffChartInstance = null;
         let percentChartInstance = null;
@@ -479,7 +610,111 @@
             bindDragSort();
             bindImport();
             bindImportHistory();
+            showTodayTrain();
         };
+
+        // 显示顶部日期 + 当日训练
+        function showDate() {
+            const d = new Date();
+            const weeks = ['一','二','三','四','五','六','日'];
+            const dayNum = d.getDay();
+            const idx = dayNum === 0 ? 6 : dayNum - 1;
+            const dateStr = `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 星期${weeks[idx]} | `;
+            const train = getDayTrain(today);
+            document.getElementById('currentDate').innerText = dateStr + train;
+        }
+
+        // 获取某天训练（自定义优先）
+        function getDayTrain(date) {
+            if(userTrain[date]) return userTrain[date];
+            const s = new Date('2026-03-16');
+            const now = new Date(date);
+            const diff = Math.floor((now - s) / (86400e3));
+            if(diff < 0) return "未开始";
+            const idx = diff % TRAIN_PLAN.length;
+            return TRAIN_PLAN[idx];
+        }
+
+        // 顶部显示今日训练
+        function showTodayTrain() {
+            showDate();
+        }
+
+        // 渲染日历（可滚动 + 今日高亮）
+        function renderCalendar() {
+            const box = document.getElementById('calendar');
+            box.innerHTML = '';
+
+            // 起始：2026-03-21前第一个周一 = 2026-03-16
+            const start = new Date('2026-03-16');
+            const end = new Date('2026-06-28');
+            let arr = [];
+
+            for(let d = new Date(start); d <= end; d.setDate(d.getDate()+1)) {
+                arr.push(d.toISOString().split('T')[0]);
+            }
+
+            arr.forEach(dateStr => {
+                const day = new Date(dateStr);
+                const weeks = ['一','二','三','四','五','六','日'];
+                const dayNum = day.getDay();
+                const idx = dayNum === 0 ? 6 : dayNum - 1;
+                const week = `周${weeks[idx]}`;
+
+                const train = getDayTrain(dateStr);
+                const isToday = dateStr === today;
+
+                const el = document.createElement('div');
+                el.className = 'calendar-day';
+                
+                // 训练颜色
+                if(train.includes('休息')) el.classList.add('day-rest');
+                else if(train.includes('背')) el.classList.add('day-back');
+                else if(train.includes('胸')) el.classList.add('day-chest');
+                else if(train.includes('腿')) el.classList.add('day-leg');
+
+                // 今日高亮
+                if(isToday) el.classList.add('today');
+                
+                el.onclick = () => openTrainModal(dateStr);
+
+                el.innerHTML = `
+                    <div class="date">${dateStr.slice(5)}</div>
+                    <div class="week">${week}</div>
+                    <div class="train">${train}</div>
+                `;
+                box.appendChild(el);
+            });
+        }
+
+        // 打开编辑弹窗
+        let editDate = '';
+        function openTrainModal(date) {
+            editDate = date;
+            document.getElementById('modalDate').innerText = date + " 训练";
+            const t = getDayTrain(date);
+            const type = t.replace(' + 有氧','');
+            const aero = t.includes('有氧');
+            document.getElementById('editTrainType').value = type;
+            document.getElementById('editAerobic').checked = aero;
+            document.getElementById('trainModal').style.display = 'flex';
+        }
+        function closeTrainModal() {
+            document.getElementById('trainModal').style.display = 'none';
+        }
+
+        // 保存自定义训练
+        function saveTrainEdit() {
+            const type = document.getElementById('editTrainType').value;
+            const aero = document.getElementById('editAerobic').checked;
+            let val = type;
+            if(aero && type !== '休息') val += ' + 有氧';
+            userTrain[editDate] = val;
+            localStorage.setItem('userTrain', JSON.stringify(userTrain));
+            closeTrainModal();
+            renderCalendar();
+            showDate();
+        }
 
         function showSync(msg) {
             const bar = document.getElementById("syncBar");
@@ -503,12 +738,14 @@
                 weightData = data.weightData || {};
                 historyDates = data.historyDates || [];
                 records = data.records?.[today] || [];
+                userTrain = data.userTrain || userTrain;
 
                 localStorage.setItem("foodDB", JSON.stringify(foodDB));
                 localStorage.setItem("foodOrder", JSON.stringify(foodOrder));
                 localStorage.setItem("quickFoods", JSON.stringify(quickFoods));
                 localStorage.setItem("weightData", JSON.stringify(weightData));
                 localStorage.setItem("historyDates", JSON.stringify(historyDates));
+                localStorage.setItem("userTrain", JSON.stringify(userTrain));
                 localStorage.setItem(today, JSON.stringify(records));
 
                 showSync("✅ 同步完成");
@@ -522,7 +759,7 @@
         async function cloudSave() {
             try {
                 const payload = {
-                    foodDB, foodOrder, quickFoods, weightData, historyDates,
+                    foodDB, foodOrder, quickFoods, weightData, historyDates, userTrain,
                     records: getAllHistoryRecords()
                 };
                 await fetch(GAS_URL + "?action=save&data=" + encodeURIComponent(JSON.stringify(payload)));
@@ -538,6 +775,7 @@
             quickFoods = JSON.parse(localStorage.getItem('quickFoods')) || [];
             weightData = JSON.parse(localStorage.getItem('weightData')) || {};
             historyDates = JSON.parse(localStorage.getItem('historyDates')) || [];
+            userTrain = JSON.parse(localStorage.getItem('userTrain') || '{}');
             records = JSON.parse(localStorage.getItem(today)) || [];
         }
 
@@ -553,12 +791,6 @@
             document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
             document.getElementById(page).classList.add('active');
             event.target.classList.add('active');
-        }
-
-        function showDate() {
-            const d = new Date();
-            const weeks = ['日','一','二','三','四','五','六'];
-            document.getElementById('currentDate').innerText = `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 星期${weeks[d.getDay()]}`;
         }
 
         function selectMeal(meal) {
@@ -796,6 +1028,16 @@
             refreshHistoryStats();
         }
 
+        function getNextDayChange(date){
+            const sorted = getSortedWeightData();
+            let idx = sorted.findIndex(x => x.date === date);
+            if(idx === -1 || idx === sorted.length -1) return "";
+            const curr = sorted[idx].w;
+            const next = sorted[idx+1].w;
+            const diff = (next - curr).toFixed(1);
+            return diff >= 0 ? `+${diff}` : diff;
+        }
+
         function refreshHistoryTable(){
             const b = document.getElementById('historyBody');
             b.innerHTML = '';
@@ -808,8 +1050,11 @@
                 </tr>`;
             });
             const w = weightData[currentEditDate] || '';
+            const tip = getNextDayChange(currentEditDate);
+            const tipHtml = tip ? `<span class="weight-tip">第二天涨跌：${tip}kg</span>` : "";
             document.getElementById('dayWeight').value = w;
             document.getElementById('historyTitle').innerText=`${currentEditDate} 记录 | 体重：${w ? w+'kg' : '未记录'}`;
+            if(tipHtml) document.getElementById('historyTitle').innerHTML += tipHtml;
         }
 
         async function changeHistoryMeal(id, newMeal){
@@ -896,6 +1141,7 @@
             localStorage.setItem('weightData', JSON.stringify(weightData));
             alert('体重保存成功！');
             loadDay(d);
+            renderAllCharts();
             await cloudSave();
         }
 
@@ -903,7 +1149,9 @@
             const b = document.getElementById('weightBody');
             b.innerHTML = '';
             let arr = [];
-            for(let d in weightData){ arr.push({date:d, w:weightData[d]}); }
+            for(let d in weightData){
+                arr.push({date:d, w:weightData[d]});
+            }
             arr.sort((a,b)=>b.date.localeCompare(a.date));
             arr.forEach(item=>{
                 b.innerHTML += `<tr>
@@ -941,20 +1189,13 @@
             return arr;
         }
 
-        // 修复后的图表渲染函数（核心修复）
         function renderAllCharts(){
             const list = getSortedWeightData();
-            
-            // 数据不足时提示
-            if(list.length < 2){
-                console.log("体重数据不足，无法生成图表");
-                return;
-            }
+            if(list.length < 2){ return; }
 
-            // 安全销毁旧图表
             if(weightChartInstance) weightChartInstance.destroy();
             if(diffChartInstance) diffChartInstance.destroy();
-            if(percentChartInstance) percentChartInstance.destroy();
+            if(percentChartInstance) percentChartInstance = null;
 
             const dates = list.map(i=>i.date);
             const weights = list.map(i=>i.w);
@@ -967,7 +1208,6 @@
                 percents.push(parseFloat((((curr - prev)/prev)*100).toFixed(2)));
             }
 
-            // 1. 体重趋势折线图
             const ctx1 = document.getElementById('chartWeight').getContext('2d');
             weightChartInstance = new Chart(ctx1, {
                 type: 'line',
@@ -983,16 +1223,9 @@
                         fill: true
                     }]
                 },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        tooltip: { mode: 'index', intersect: false }
-                    }
-                }
+                options: { responsive: true, maintainAspectRatio: false }
             });
 
-            // 2. 每日涨跌柱状图
             const ctx2 = document.getElementById('chartDiff').getContext('2d');
             diffChartInstance = new Chart(ctx2, {
                 type: 'bar',
@@ -1005,16 +1238,9 @@
                         borderWidth: 1
                     }]
                 },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        tooltip: { mode: 'index', intersect: false }
-                    }
-                }
+                options: { responsive: true, maintainAspectRatio: false }
             });
 
-            // 3. 涨跌百分比
             const ctx3 = document.getElementById('chartPercent').getContext('2d');
             percentChartInstance = new Chart(ctx3, {
                 type: 'bar',
@@ -1027,13 +1253,7 @@
                         borderWidth: 1
                     }]
                 },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        tooltip: { mode: 'index', intersect: false }
-                    }
-                }
+                options: { responsive: true, maintainAspectRatio: false }
             });
         }
 
@@ -1045,7 +1265,7 @@
             const arr=[['日期','餐次','食物','重量','碳水','蛋白','脂肪','热量','体重(kg)']];
             data.forEach(i=>arr.push([d,i.meal,i.food,i.weight,i.c,i.p,i.f,i.cal,w]));
             const wb=XLSX.utils.book_new();
-            const ws=XLSX.utils.aoa_to_sheet(arr);
+            const ws=XLSX.utils.sheet_to_json(arr, {header:1});
             XLSX.utils.book_append_sheet(wb,ws,'记录');
             XLSX.writeFile(wb,`${d}饮食记录.xlsx`);
         }
@@ -1054,7 +1274,7 @@
             const data=[['食物名称','碳水','蛋白质','脂肪']];
             foodOrder.forEach(n => { if(foodDB[n]) data.push([n,foodDB[n].carbs,foodDB[n].protein,foodDB[n].fat]); });
             const wb=XLSX.utils.book_new();
-            const ws=XLSX.utils.aoa_to_sheet(data);
+            const ws=XLSX.utils.sheet_to_json(data, {header:1});
             XLSX.utils.book_append_sheet(wb,ws,'食物库');
             XLSX.writeFile(wb,'食物库.xlsx');
         }
