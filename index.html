@@ -1,1350 +1,1074 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>饮食营养素记录工具 | 云同步版</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: "Microsoft YaHei", sans-serif;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>饮食营养素记录工具（含日程表）</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Microsoft YaHei,sans-serif}
+body{background:#f5f7fa;padding:20px;max-width:1200px;margin:0 auto}
+.title{text-align:center;color:#2c3e50;font-size:26px;margin-bottom:8px}
+.current-date{text-align:center;color:#555;font-size:17px;margin-bottom:20px}
+.tabs{display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap}
+.tab{padding:12px 24px;background:#fff;border:1px solid #ddd;border-radius:8px 8px 0 0;cursor:pointer;font-size:16px}
+.tab.active{background:#3498db;color:#fff;border-color:#3498db}
+.page{display:none}
+.page.active{display:block}
+.input-card,.stats-card,.table-card{background:#fff;padding:22px;border-radius:12px;margin-bottom:20px;box-shadow:0 2px 12px rgba(0,0,0,.08)}
+.card-title{font-size:19px;margin-bottom:18px;border-left:5px solid #3498db;padding-left:12px;color:#34495e;display:flex;justify-content:space-between;align-items:center}
+.meal-buttons{display:flex;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+.meal-btn{padding:10px 24px;border:1px solid #ddd;border-radius:8px;background:#fff;cursor:pointer;font-size:15px}
+.meal-btn.active{background:#3498db;color:#fff;border-color:#3498db}
+.form-group{display:flex;flex-wrap:wrap;gap:16px;align-items:end;margin-bottom:18px}
+.form-item{display:flex;flex-direction:column;gap:6px;min-width:150px}
+label{font-size:14px;color:#7f8c8d}
+input,select{padding:9px 11px;border:1px solid #ddd;border-radius:6px;font-size:14px}
+.btn{padding:9px 22px;background:#3498db;color:#fff;border:none;border-radius:6px;cursor:pointer}
+.btn-success{background:#27ae60}
+.btn-danger{background:#e74c3c}
+.btn-warning{background:#f39c12}
+.btn-pin{background:#9b59b6;margin-right:4px}
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.stat-item{background:#f8f9fa;padding:18px;text-align:center;border-radius:8px}
+.stat-label{font-size:13px;color:#7f8c8d}
+.stat-value{font-size:22px;font-weight:bold;margin-top:5px}
+.section-divider{height:1px;background:#eee;margin:20px 0}
+.quick-grid{display:flex;flex-wrap:wrap;gap:10px;max-height:200px;overflow-y:auto;padding:8px;border:1px solid #eee;border-radius:8px;background:#fafbfc}
+.quick-item{padding:8px 14px;background:#eef7ff;border-radius:6px;cursor:pointer;font-size:14px}
+.quick-item-danger{background:#ffeaea;padding:4px 8px;font-size:12px;margin-left:6px;border-radius:4px;cursor:pointer}
+table{width:100%;border-collapse:collapse;background:#fff}
+th,td{padding:12px;text-align:center;border:1px solid #eee}
+th{background:#3498db;color:#fff}
+tr:nth-child(even){background:#fafbfc}
+.delete-btn{padding:5px 10px;background:#e74c3c;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:12px}
+.tool-bar{display:flex;gap:10px;margin-bottom:15px;flex-wrap:wrap}
+.file-input{display:none}
+.history-tool{display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;align-items:center}
+.date-list{display:flex;flex-wrap:wrap;gap:8px;max-height:180px;overflow-y:auto;padding:10px;background:#fafbfc;border:1px solid #eee;border-radius:8px}
+.date-item{padding:8px 14px;background:#e3f2fd;border-radius:6px;cursor:pointer;font-size:14px}
+.date-item.active{background:#3498db;color:#fff}
+.weight-box{display:flex;align-items:center;gap:10px;margin-bottom:15px;flex-wrap:wrap}
+#foodBody tr{cursor:move;transition: all 0.2s}
+#foodBody tr.dragging{opacity:.5;background:#e3f2fd}
+#foodBody tr.pinned{background:#f8f0ff !important;border-left:4px solid #9b59b6}
 
-        body {
-            background-color: #f5f7fa;
-            padding: 20px;
-            max-width: 1200px;
-            margin: 0 auto;
-        }
+/* 备注样式 */
+.note-card{margin-top:20px;background:#f8f9fa;padding:18px;border-radius:8px;border:1px solid #eee}
+.note-title{font-size:16px;color:#34495e;margin-bottom:10px;font-weight:bold}
+.note-textarea{width:100%;height:100px;padding:12px;border:1px solid #ddd;border-radius:6px;resize:vertical;font-size:14px;font-family:inherit}
+.note-save{margin-top:10px;padding:8px 18px;background:#3498db;color:#fff;border:none;border-radius:6px;cursor:pointer}
 
-        .title {
-            text-align: center;
-            color: #2c3e50;
-            font-size: 26px;
-            margin-bottom: 8px;
-        }
+.chart-container{width:100%;height:360px;margin-bottom:30px;position:relative;overflow-x:auto;}
+.weight-tip{color:#3498db;font-size:14px;margin-left:10px;font-weight:bold}
+.weight-chart-wrapper{min-width:800px;height:100%;}
+.weight-table-wrapper{max-height:400px;overflow-y:auto;}
 
-        .current-date {
-            text-align: center;
-            color: #555;
-            font-size: 17px;
-            margin-bottom: 20px;
-            font-weight: 50;
-        }
+/* 日程表样式 */
+.calendar-container {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 10px;
+    margin-top: 20px;
+    max-height: 600px;
+    overflow-y: auto;
+    padding: 10px;
+    border: 1px solid #eee;
+    border-radius: 8px;
+}
+.calendar-day {
+    border-radius: 8px;
+    padding: 12px;
+    text-align: center;
+    box-shadow:0 1px 5px rgba(0,0,0,0.1);
+    cursor: pointer;
+    transition:0.2s;
+    min-height:100px;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    color:#fff;
+    font-weight:bold;
+}
+.calendar-day:hover {
+    opacity:0.9;
+    transform:scale(1.03);
+}
+.calendar-day.today {
+    border:5px solid #9c27b0 !important;
+    box-shadow:0 0 0 3px #ce93d8, 0 5px 15px rgba(156,39,176,0.4) !important;
+    transform:scale(1.08);
+    position:relative;
+    z-index:99;
+}
+.calendar-day .date{font-size:16px;font-weight:bold;margin-bottom:4px;}
+.calendar-day .week{font-size:12px;margin-bottom:6px;}
+.calendar-day .train{font-size:14px;font-weight:500;}
+.day-rest{background:#95a5a6;}
+.day-back{background:#e74c3c;}
+.day-chest{background:#f39c12;}
+.day-leg{background:#3498db;}
+.day-empty{background:#cccccc; color:#333;}
 
-        .sync-bar {
-            background: #e8f5e9;
-            color: #2e7d32;
-            padding: 10px 16px;
-            border-radius: 8px;
-            margin-bottom: 16px;
-            text-align: center;
-            font-size: 14px;
-            display: none;
-        }
+/* 未来日期浅色效果 */
+.calendar-day.future .day-back{background:#fca5a5 !important;}
+.calendar-day.future .day-chest{background:#fcd34d !important;}
+.calendar-day.future .day-leg{background:#93c5fd !important;}
+.calendar-day.future .day-rest{background:#d1d5db !important;}
+.calendar-day.future .day-empty{background:#e5e7eb !important;}
 
-        .tabs {
-            display: flex;
-            gap: 10px;
-            margin-bottom: 20px;
-            flex-wrap: wrap;
-        }
-
-        .tab {
-            padding: 12px 24px;
-            background: white;
-            border: 1px solid #ddd;
-            border-radius: 8px 8px 0 0;
-            cursor: pointer;
-            font-size: 16px;
-            transition: all 0.2s;
-        }
-
-        .tab.active {
-            background: #3498db;
-            color: white;
-            border-color: #3498db;
-        }
-
-        .page {
-            display: none;
-        }
-
-        .page.active {
-            display: block;
-        }
-
-        .input-card, .stats-card, .table-card {
-            background: white;
-            padding: 22px;
-            border-radius: 12px;
-            margin-bottom: 20px;
-            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
-        }
-
-        .card-title {
-            font-size: 19px;
-            margin-bottom: 18px;
-            border-left: 5px solid #3498db;
-            padding-left: 12px;
-            color: #34495e;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .meal-buttons {
-            display: flex;
-            gap: 12px;
-            margin-bottom: 18px;
-            flex-wrap: wrap;
-        }
-
-        .meal-btn {
-            padding: 10px 24px;
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            background: white;
-            cursor: pointer;
-            font-size: 15px;
-        }
-
-        .meal-btn.active {
-            background: #3498db;
-            color: white;
-            border-color: #3498db;
-        }
-
-        .form-group {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 16px;
-            align-items: end;
-            margin-bottom: 18px;
-        }
-
-        .form-item {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            min-width: 150px;
-        }
-
-        label {
-            font-size: 14px;
-            color: #7f8c8d;
-        }
-
-        input, select {
-            padding: 9px 11px;
-            border: 1px solid #ddd;
-            border-radius: 6px;
-            font-size: 14px;
-        }
-
-        .btn {
-            padding: 9px 22px;
-            background-color: #3498db;
-            color: white;
-            border: none;
-            border-radius: 6px;
-            cursor: pointer;
-        }
-
-        .btn-success { background: #27ae60; }
-        .btn-danger { background: #e74c3c; }
-        .btn-warning { background: #f39c12; }
-
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 16px;
-        }
-
-        .stat-item {
-            background: #f8f9fa;
-            padding: 18px;
-            text-align: center;
-            border-radius: 8px;
-        }
-
-        .stat-label { font-size: 13px; color: #7f8c8d; }
-        .stat-value { font-size: 22px; font-weight: bold; margin-top: 5px; }
-
-        .section-divider {
-            height: 1px;
-            background: #eee;
-            margin: 20px 0;
-        }
-
-        .quick-grid {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            max-height: 200px;
-            overflow-y: auto;
-            padding: 8px;
-            border: 1px solid #eee;
-            border-radius: 8px;
-            background: #fafbfc;
-        }
-
-        .quick-item {
-            padding: 8px 14px;
-            background: #eef7ff;
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 14px;
-        }
-
-        .quick-item-danger {
-            background: #ffeaea;
-            padding: 4px 8px;
-            font-size: 12px;
-            margin-left: 6px;
-            border-radius: 4px;
-            cursor: pointer;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            background: white;
-        }
-
-        th, td {
-            padding: 12px;
-            text-align: center;
-            border: 1px solid #eee;
-        }
-
-        th {
-            background: #3498db;
-            color: white;
-        }
-
-        tr:nth-child(even) {
-            background: #fafbfc;
-        }
-
-        .delete-btn {
-            padding: 5px 10px;
-            background: #e74c3c;
-            color: white;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 12px;
-        }
-
-        #foodTable td[contenteditable="true"],
-        #weightTable td[contenteditable="true"] {
-            background: #fff9e5;
-            cursor: pointer;
-        }
-
-        .tool-bar {
-            display: flex;
-            gap: 10px;
-            margin-bottom: 15px;
-            flex-wrap: wrap;
-        }
-
-        .file-input { display: none; }
-
-        .history-tool {
-            display: flex;
-            gap: 12px;
-            margin-bottom: 20px;
-            flex-wrap: wrap;
-            align-items: center;
-        }
-
-        .date-list {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            max-height: 180px;
-            overflow-y: auto;
-            padding: 10px;
-            background: #fafbfc;
-            border: 1px solid #eee;
-            border-radius: 8px;
-        }
-
-        .date-item {
-            padding: 8px 14px;
-            background: #e3f2fd;
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 14px;
-        }
-
-        .date-item.active {
-            background: #3498db;
-            color: white;
-        }
-
-        .weight-box {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            margin-bottom: 15px;
-            flex-wrap: wrap;
-        }
-
-        #foodBody tr {
-            cursor: move;
-        }
-        #foodBody tr.dragging {
-            opacity: 0.5;
-            background: #e3f2fd;
-        }
-
-        .chart-container {
-            width: 100%;
-            height: 360px;
-            margin-bottom: 30px;
-            position: relative;
-        }
-        .weight-tip {
-            color: #3498db;
-            font-size: 14px;
-            margin-left: 10px;
-            font-weight: bold;
-        }
-
-        /* 日程表样式 - 可滚动 */
-        .calendar-container {
-            display: grid;
-            grid-template-columns: repeat(7, 1fr);
-            gap: 10px;
-            margin-top: 20px;
-            max-height: 600px;
-            overflow-y: auto;
-            padding: 10px;
-            border: 1px solid #eee;
-            border-radius: 8px;
-        }
-        .calendar-day {
-            border-radius: 8px;
-            padding: 12px;
-            text-align: center;
-            box-shadow: 0 1px 5px rgba(0,0,0,0.1);
-            cursor: pointer;
-            transition: 0.2s;
-            min-height: 100px;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            color: #fff;
-            font-weight: bold;
-        }
-        .calendar-day:hover {
-            opacity: 0.9;
-            transform: scale(1.03);
-        }
-
-        /* 今日高亮样式 - 紫色边框版 */
-        .calendar-day.today {
-            border: 5px solid #9c27b0 !important;
-            box-shadow: 0 0 0 3px #ce93d8, 0 5px 15px rgba(156, 39, 176, 0.4) !important;
-            transform: scale(1.08);
-            position: relative;
-            z-index: 99;
-        }
-
-        .calendar-day .date {
-            font-size: 16px;
-            font-weight: bold;
-            margin-bottom: 4px;
-        }
-        .calendar-day .week {
-            font-size: 12px;
-            margin-bottom: 6px;
-        }
-        .calendar-day .train {
-            font-size: 14px;
-            font-weight: 50;
-        }
-
-        /* 训练背景颜色 */
-        .day-rest { background: #95a5a6; }
-        .day-back { background: #e74c3c; }
-        .day-chest { background: #f39c12; }
-        .day-leg { background: #3498db; }
-
-        /* 弹窗遮罩 */
-        .modal-overlay {
-            position: fixed;
-            top: 0; left: 0;
-            width: 100%; height: 100%;
-            background: rgba(0,0,0,0.4);
-            display: none;
-            justify-content: center;
-            align-items: center;
-            z-index: 9999;
-        }
-        .modal-box {
-            background: white;
-            padding: 24px;
-            border-radius: 12px;
-            width: 90%;
-            max-width: 380px;
-            text-align: center;
-        }
-    </style>
+/* 弹窗样式 */
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.5);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    z-index: 9999;
+}
+.modal-box {
+    background: #fff;
+    padding: 25px;
+    border-radius: 12px;
+    width: 90%;
+    max-width: 360px;
+    text-align: center;
+}
+</style>
 </head>
 
 <body>
-    <h1 class="title">饮食营养素记录工具</h1>
-    <div class="current-date" id="currentDate"></div>
-    <div class="sync-bar" id="syncBar">数据同步中...</div>
-
-    <div class="tabs">
-        <div class="tab active" onclick="switchPage('record')">饮食记录</div>
-        <div class="tab" onclick="switchPage('food')">食物数据库</div>
-        <div class="tab" onclick="switchPage('history'); loadHistory()">历史记录</div>
-        <div class="tab" onclick="switchPage('weightChart'); refreshWeightTable(); renderAllCharts()">体重趋势</div>
-        <div class="tab" onclick="switchPage('schedule'); renderCalendar()">日程表</div>
-    </div>
-
-    <div id="record" class="page active">
-        <div class="input-card">
-            <h3 class="card-title">饮食录入</h3>
-            <div class="meal-buttons">
-                <button class="meal-btn active" onclick="selectMeal('早餐')">早餐</button>
-                <button class="meal-btn" onclick="selectMeal('午餐')">午餐</button>
-                <button class="meal-btn" onclick="selectMeal('晚餐')">晚餐</button>
-                <button class="meal-btn" onclick="selectMeal('加餐')">加餐</button>
-            </div>
-            <div class="form-group">
-                <div class="form-item"><label>食物名称</label><select id="foodSel"></select></div>
-                <div class="form-item"><label>重量(g)</label><input type="number" id="foodWeight" value="100" min="1"></div>
-                <button class="btn" onclick="addRecord()">添加记录</button>
-                <button class="btn btn-danger" onclick="clearRecords()">清空今日</button>
-            </div>
-            <div class="section-divider"></div>
-            <h4>我常吃（一键添加）</h4>
-            <div class="form-group">
-                <div class="form-item"><label>快捷名称</label><input id="quickName"></div>
-                <div class="form-item"><label>选择食物</label><select id="quickFoodSel"></select></div>
-                <div class="form-item"><label>固定重量</label><input id="quickWeight" value="100"></div>
-                <button class="btn btn-success" onclick="saveQuickFood()">保存</button>
-            </div>
-            <div class="quick-grid" id="quickList"></div>
-        </div>
-        <div class="stats-card">
-            <h3 class="card-title">今日摄入统计</h3>
-            <div class="stats-grid">
-                <div class="stat-item"><div class="stat-label">碳水(g)</div><div class="stat-value" id="totalC">0</div></div>
-                <div class="stat-item"><div class="stat-label">蛋白质(g)</div><div class="stat-value" id="totalP">0</div></div>
-                <div class="stat-item"><div class="stat-label">脂肪(g)</div><div class="stat-value" id="totalF">0</div></div>
-                <div class="stat-item"><div class="stat-label">热量(kcal)</div><div class="stat-value" id="totalCal">0</div></div>
-            </div>
-        </div>
-        <div class="table-card">
-            <h3 class="card-title">今日饮食记录</h3>
-            <table>
-                <thead><tr><th>餐次</th><th>食物</th><th>重量</th><th>碳水</th><th>蛋白</th><th>脂肪</th><th>热量</th><th>操作</th></tr></thead>
-                <tbody id="recordBody"></tbody>
-            </table>
-        </div>
-    </div>
-
-    <div id="food" class="page">
-        <div class="tool-bar">
-            <button class="btn" onclick="addNewFood()">添加新食物</button>
-            <button class="btn btn-success" onclick="exportFoodDB()">导出Excel</button>
-            <label class="btn btn-warning"><input type="file" id="importFile" class="file-input" accept=".xlsx">导入Excel</label>
-        </div>
-        <table id="foodTable">
-            <thead><tr><th>食物名称</th><th>碳水</th><th>蛋白质</th><th>脂肪</th><th>操作</th></tr></thead>
-            <tbody id="foodBody"></tbody>
-        </table>
-    </div>
-
-    <div id="history" class="page">
-        <div class="input-card">
-            <h3 class="card-title">历史饮食编辑</h3>
-            <div class="meal-buttons">
-                <button class="meal-btn active" onclick="selectHistoryMeal('早餐')">早餐</button>
-                <button class="meal-btn" onclick="selectHistoryMeal('午餐')">午餐</button>
-                <button class="meal-btn" onclick="selectHistoryMeal('晚餐')">晚餐</button>
-                <button class="meal-btn" onclick="selectHistoryMeal('加餐')">加餐</button>
-            </div>
-            <div class="form-group">
-                <div class="form-item"><label>食物名称</label><select id="hFoodSel"></select></div>
-                <div class="form-item"><label>重量(g)</label><input type="number" id="hFoodWeight" value="100" min="1"></div>
-                <button class="btn" onclick="addHistoryRecord()">添加到该日</button>
-                <button class="btn btn-danger" onclick="clearHistoryRecords()">清空该日</button>
-            </div>
-        </div>
-
-        <div class="table-card">
-            <h3 class="card-title">历史记录查询</h3>
-            <div class="history-tool">
-                <input type="date" id="pickDate">
-                <button class="btn" onclick="selectDate()">查看该日记录</button>
-                <button class="btn btn-danger" onclick="delSelectedDay()">删除该日记录</button>
-                <button class="btn btn-success" onclick="exportHistory()">导出该日记录</button>
-                <label class="btn btn-warning"><input type="file" id="importHistoryFile" class="file-input" accept=".xlsx">导入历史记录</label>
-                <button class="btn btn-danger" onclick="clearAllHistory()">清空所有历史</button>
-            </div>
-
-            <div class="weight-box">
-                <div class="form-item">
-                    <label>当日体重 (kg)</label>
-                    <input type="number" id="dayWeight" step="0.1" placeholder="例如：65.5">
-                </div>
-                <button class="btn btn-success" onclick="saveDayWeight()">保存体重</button>
-            </div>
-
-            <div class="date-list" id="dateList"></div>
-            <h4 style="margin:10px 0" id="historyTitle">选择日期查看记录</h4>
-            
-            <div class="stats-card" style="margin:16px 0;">
-                <h3 class="card-title">该日统计</h3>
-                <div class="stats-grid">
-                    <div class="stat-item"><div class="stat-label">碳水(g)</div><div class="stat-value" id="hC">0</div></div>
-                    <div class="stat-item"><div class="stat-label">蛋白质(g)</div><div class="stat-value" id="hP">0</div></div>
-                    <div class="stat-item"><div class="stat-label">脂肪(g)</div><div class="stat-value" id="hF">0</div></div>
-                    <div class="stat-item"><div class="stat-label">热量(kcal)</div><div class="stat-value" id="hCal">0</div></div>
-                </div>
-            </div>
-
-            <table>
-                <thead><tr><th>餐次</th><th>食物</th><th>重量</th><th>碳水</th><th>蛋白</th><th>脂肪</th><th>热量</th><th>操作</th></tr></thead>
-                <tbody id="historyBody"></tbody>
-            </table>
-        </div>
-    </div>
-
-    <div id="weightChart" class="page">
-        <div class="table-card">
-            <h3 class="card-title">体重数据管理</h3>
-            <table id="weightTable">
-                <thead><tr><th>日期</th><th>体重 (kg)</th><th>操作</th></tr></thead>
-                <tbody id="weightBody"></tbody>
-            </table>
-        </div>
-        <div class="table-card">
-            <h3 class="card-title">体重趋势统计</h3>
-            <div class="chart-container"><h4>体重数值趋势 (kg)</h4><canvas id="chartWeight"></canvas></div>
-            <div class="chart-container"><h4>每日涨跌绝对值 (kg)</h4><canvas id="chartDiff"></canvas></div>
-            <div class="chart-container"><h4>每日涨跌百分比 (%)</h4><canvas id="chartPercent"></canvas></div>
-        </div>
-    </div>
-
-    <!-- 日程表页面 -->
-    <div id="schedule" class="page">
-        <div class="table-card">
-            <h3 class="card-title">训练日程表</h3>
-            <div style="font-size:14px; color:#7f8c8d; margin-bottom:10px;">
-                训练计划：背 → 胸 → 休息 → 腿 → 背 → 休息 → 胸 → 腿 → 休息<br>
-                点击任意日期可修改训练内容（支持添加有氧）
-            </div>
-            <div class="calendar-container" id="calendar"></div>
-        </div>
-    </div>
-
-    <!-- 训练编辑弹窗 -->
-    <div class="modal-overlay" id="trainModal">
-        <div class="modal-box">
-            <h3 id="modalDate" style="margin-bottom:16px;">修改训练</h3>
-            <div class="form-group">
-                <div class="form-item">
-                    <label>训练内容</label>
-                    <select id="editTrainType">
-                        <option>休息</option>
-                        <option>背</option>
-                        <option>胸</option>
-                        <option>腿</option>
-                    </select>
-                </div>
-                <div class="form-item" style="flex-direction:row; align-items:center; gap:8px;">
-                    <label>添加有氧</label>
-                    <input type="checkbox" id="editAerobic">
-                </div>
-            </div>
-            <div style="display:flex; gap:10px; justify-content:center; margin-top:10px;">
-                <button class="btn" onclick="saveTrainEdit()">保存</button>
-                <button class="btn btn-danger" onclick="closeTrainModal()">取消</button>
-            </div>
-        </div>
-    </div>
-
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-    <script>
-        // ====================== 云同步配置 ======================
-        const GAS_URL = "YOUR_GAS_URL";
-        // ======================================================
-
-        let today = new Date().toISOString().split('T')[0];
-        let foodDB = {}, foodOrder = [], quickFoods = [];
-        let records = [], weightData = {}, historyDates = [];
-        let currentEditDate = "", currentEditMeal = "早餐", currentEditRecords = [];
-        let selectedMeal = "早餐";
-        const mealOrder = { "早餐":1, "午餐":2, "晚餐":3, "加餐":4 };
-
-        // 训练计划配置
-        const TRAIN_PLAN = ["背","胸","休息","腿","背","休息","胸","腿","休息"];
-        let userTrain = JSON.parse(localStorage.getItem('userTrain') || '{}');
-
-        // 图表实例存储
-        let weightChartInstance = null;
-        let diffChartInstance = null;
-        let percentChartInstance = null;
-
-        window.onload = async function () {
-            showDate();
-            await cloudLoad();
-            renderFoodSelect();
-            renderQuickList();
-            refreshRecordTable();
-            calcTotal();
-            renderFoodTable();
-            bindDragSort();
-            bindImport();
-            bindImportHistory();
-            showTodayTrain();
-        };
-
-        // 显示顶部日期 + 当日训练
-        function showDate() {
-            const d = new Date();
-            const weeks = ['一','二','三','四','五','六','日'];
-            const dayNum = d.getDay();
-            const idx = dayNum === 0 ? 6 : dayNum - 1;
-            const dateStr = `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 星期${weeks[idx]} | `;
-            const train = getDayTrain(today);
-            document.getElementById('currentDate').innerText = dateStr + train;
-        }
-
-        // 获取某天训练（自定义优先）
-        function getDayTrain(date) {
-            if(userTrain[date]) return userTrain[date];
-            const s = new Date('2026-03-16');
-            const now = new Date(date);
-            const diff = Math.floor((now - s) / (86400e3));
-            if(diff < 0) return "未开始";
-            const idx = diff % TRAIN_PLAN.length;
-            return TRAIN_PLAN[idx];
-        }
-
-        // 顶部显示今日训练
-        function showTodayTrain() {
-            showDate();
-        }
-
-        // 渲染日历（可滚动 + 今日高亮）
-        function renderCalendar() {
-            const box = document.getElementById('calendar');
-            box.innerHTML = '';
-
-            // 起始：2026-03-21前第一个周一 = 2026-03-16
-            const start = new Date('2026-03-16');
-            const end = new Date('2026-06-28');
-            let arr = [];
-
-            for(let d = new Date(start); d <= end; d.setDate(d.getDate()+1)) {
-                arr.push(d.toISOString().split('T')[0]);
-            }
-
-            arr.forEach(dateStr => {
-                const day = new Date(dateStr);
-                const weeks = ['一','二','三','四','五','六','日'];
-                const dayNum = day.getDay();
-                const idx = dayNum === 0 ? 6 : dayNum - 1;
-                const week = `周${weeks[idx]}`;
-
-                const train = getDayTrain(dateStr);
-                const isToday = dateStr === today;
-
-                const el = document.createElement('div');
-                el.className = 'calendar-day';
-                
-                // 训练颜色
-                if(train.includes('休息')) el.classList.add('day-rest');
-                else if(train.includes('背')) el.classList.add('day-back');
-                else if(train.includes('胸')) el.classList.add('day-chest');
-                else if(train.includes('腿')) el.classList.add('day-leg');
-
-                // 今日高亮
-                if(isToday) el.classList.add('today');
-                
-                el.onclick = () => openTrainModal(dateStr);
-
-                el.innerHTML = `
-                    <div class="date">${dateStr.slice(5)}</div>
-                    <div class="week">${week}</div>
-                    <div class="train">${train}</div>
-                `;
-                box.appendChild(el);
-            });
-        }
-
-        // 打开编辑弹窗
-        let editDate = '';
-        function openTrainModal(date) {
-            editDate = date;
-            document.getElementById('modalDate').innerText = date + " 训练";
-            const t = getDayTrain(date);
-            const type = t.replace(' + 有氧','');
-            const aero = t.includes('有氧');
-            document.getElementById('editTrainType').value = type;
-            document.getElementById('editAerobic').checked = aero;
-            document.getElementById('trainModal').style.display = 'flex';
-        }
-        function closeTrainModal() {
-            document.getElementById('trainModal').style.display = 'none';
-        }
-
-        // 保存自定义训练
-        function saveTrainEdit() {
-            const type = document.getElementById('editTrainType').value;
-            const aero = document.getElementById('editAerobic').checked;
-            let val = type;
-            if(aero && type !== '休息') val += ' + 有氧';
-            userTrain[editDate] = val;
-            localStorage.setItem('userTrain', JSON.stringify(userTrain));
-            closeTrainModal();
-            renderCalendar();
-            showDate();
-        }
-
-        function showSync(msg) {
-            const bar = document.getElementById("syncBar");
-            bar.innerText = msg;
-            bar.style.display = "block";
-            setTimeout(() => bar.style.display = "none", 2000);
-        }
-
-        // 从云端加载
-        async function cloudLoad() {
-            try {
-                showSync("正在从云端同步数据...");
-                const res = await fetch(GAS_URL + "?action=load");
-                const text = await res.text();
-                if (!text || text === "error") throw new Error("云端无数据");
-
-                const data = JSON.parse(text);
-                foodDB = data.foodDB || foodDB;
-                foodOrder = data.foodOrder || foodOrder;
-                quickFoods = data.quickFoods || quickFoods;
-                weightData = data.weightData || {};
-                historyDates = data.historyDates || [];
-                records = data.records?.[today] || [];
-                userTrain = data.userTrain || userTrain;
-
-                localStorage.setItem("foodDB", JSON.stringify(foodDB));
-                localStorage.setItem("foodOrder", JSON.stringify(foodOrder));
-                localStorage.setItem("quickFoods", JSON.stringify(quickFoods));
-                localStorage.setItem("weightData", JSON.stringify(weightData));
-                localStorage.setItem("historyDates", JSON.stringify(historyDates));
-                localStorage.setItem("userTrain", JSON.stringify(userTrain));
-                localStorage.setItem(today, JSON.stringify(records));
-
-                showSync("✅ 同步完成");
-            } catch (e) {
-                loadLocalData();
-                showSync("⚠️ 使用本地数据");
-            }
-        }
-
-        // 保存到云端
-        async function cloudSave() {
-            try {
-                const payload = {
-                    foodDB, foodOrder, quickFoods, weightData, historyDates, userTrain,
-                    records: getAllHistoryRecords()
-                };
-                await fetch(GAS_URL + "?action=save&data=" + encodeURIComponent(JSON.stringify(payload)));
-                showSync("✅ 已保存到云端");
-            } catch (e) {
-                showSync("⚠️ 同步失败");
-            }
-        }
-
-        function loadLocalData() {
-            foodDB = JSON.parse(localStorage.getItem('foodDB')) || {"白米饭":{carbs:28,protein:2.7,fat:0.3},"鸡胸肉":{carbs:0,protein:23,fat:1},"鸡蛋":{carbs:1,protein:13,fat:10}};
-            foodOrder = JSON.parse(localStorage.getItem('foodOrder')) || Object.keys(foodDB);
-            quickFoods = JSON.parse(localStorage.getItem('quickFoods')) || [];
-            weightData = JSON.parse(localStorage.getItem('weightData')) || {};
-            historyDates = JSON.parse(localStorage.getItem('historyDates')) || [];
-            userTrain = JSON.parse(localStorage.getItem('userTrain') || '{}');
-            records = JSON.parse(localStorage.getItem(today)) || [];
-        }
-
-        function getAllHistoryRecords() {
-            let all = {};
-            historyDates.forEach(d => { all[d] = JSON.parse(localStorage.getItem(d)) || []; });
-            all[today] = records;
-            return all;
-        }
-
-        function switchPage(page) {
-            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-            document.getElementById(page).classList.add('active');
-            event.target.classList.add('active');
-        }
-
-        function selectMeal(meal) {
-            selectedMeal = meal;
-            document.querySelectorAll('.meal-btn').forEach(b=>b.classList.remove('active'));
-            event.target.classList.add('active');
-        }
-
-        function renderFoodSelect() {
-            const s1 = document.getElementById('foodSel');
-            const s2 = document.getElementById('quickFoodSel');
-            const s3 = document.getElementById('hFoodSel');
-            s1.innerHTML = s2.innerHTML = s3.innerHTML = '';
-            foodOrder.forEach(name => { if(foodDB[name]) s1.innerHTML += `<option>${name}</option>`; });
-            foodOrder.forEach(name => { if(foodDB[name]) s2.innerHTML += `<option>${name}</option>`; });
-            foodOrder.forEach(name => { if(foodDB[name]) s3.innerHTML += `<option>${name}</option>`; });
-        }
-
-        function getMealSelectHtml(currentMeal, id){
-            return `<select onchange="changeMeal(${id}, this.value)" style="width:100%;padding:6px;">
-                <option ${currentMeal=='早餐'?'selected':''}>早餐</option>
-                <option ${currentMeal=='午餐'?'selected':''}>午餐</option>
-                <option ${currentMeal=='晚餐'?'selected':''}>晚餐</option>
-                <option ${currentMeal=='加餐'?'selected':''}>加餐</option>
-            </select>`;
-        }
-
-        function addRecord() {
-            const food = document.getElementById('foodSel').value;
-            const weight = +document.getElementById('foodWeight').value;
-            if(!weight||weight<1)return alert('请输入有效重量');
-            const n = foodDB[food];
-            const r = weight/100;
-            const c = (n.carbs*r).toFixed(1);
-            const p = (n.protein*r).toFixed(1);
-            const f = (n.fat*r).toFixed(1);
-            const cal = (c*4 + p*4 + f*9).toFixed(1);
-            records.push({id:Date.now(), meal:selectedMeal, food, weight, c:+c, p:+p, f:+f, cal:+cal});
-            saveToday();
-        }
-
-        async function saveToday() {
-            sortRecordsByMeal(records);
-            localStorage.setItem(today, JSON.stringify(records));
-            if(!historyDates.includes(today)){ historyDates.push(today); localStorage.setItem('historyDates', JSON.stringify(historyDates)); }
-            refreshRecordTable(); calcTotal(); await cloudSave();
-        }
-
-        function sortRecordsByMeal(arr){ arr.sort((a,b)=> mealOrder[a.meal] - mealOrder[b.meal]); }
-
-        function refreshRecordTable() {
-            const b = document.getElementById('recordBody');
-            b.innerHTML = '';
-            records.forEach(item=>{
-                b.innerHTML += `<tr>
-                    <td>${getMealSelectHtml(item.meal, item.id)}</td>
-                    <td>${item.food}</td><td>${item.weight}</td>
-                    <td>${item.c}</td><td>${item.p}</td><td>${item.f}</td><td>${item.cal}</td>
-                    <td><button class="delete-btn" onclick="delRecord(${item.id})">删除</button></td>
-                </tr>`;
-            });
-        }
-
-        async function changeMeal(id, newMeal){
-            let item = records.find(i=>i.id==id);
-            if(item) item.meal = newMeal;
-            await saveToday();
-        }
-
-        function calcTotal() {
-            let tc=0,tp=0,tf=0,tcal=0;
-            records.forEach(i=>{tc+=i.c;tp+=i.p;tf+=i.f;tcal+=i.cal;});
-            document.getElementById('totalC').innerText=tc.toFixed(1);
-            document.getElementById('totalP').innerText=tp.toFixed(1);
-            document.getElementById('totalF').innerText=tf.toFixed(1);
-            document.getElementById('totalCal').innerText=tcal.toFixed(1);
-        }
-
-        async function delRecord(id){ records=records.filter(i=>i.id!==id); await saveToday(); }
-        async function clearRecords(){ if(!confirm('确定清空今日？'))return; records=[]; await saveToday(); }
-
-        async function saveQuickFood(){
-            const name=document.getElementById('quickName').value.trim();
-            const food=document.getElementById('quickFoodSel').value;
-            const weight=+document.getElementById('quickWeight').value;
-            if(!name||!food||!weight||weight<1)return alert('填写完整');
-            quickFoods.push({id:Date.now(),name,food,weight});
-            localStorage.setItem('quickFoods',JSON.stringify(quickFoods));
-            renderQuickList();
-            document.getElementById('quickName').value='';
-            await cloudSave();
-        }
-
-        function renderQuickList(){
-            const box=document.getElementById('quickList');
-            box.innerHTML='';
-            quickFoods.forEach(item=>{
-                const div=document.createElement('div');
-                div.className='quick-item';
-                div.innerText=item.name;
-                div.onclick=()=>quickAdd(item.food,item.weight);
-                const del=document.createElement('span');
-                del.className='quick-item-danger';
-                del.innerText='删除';
-                del.onclick=async e=>{
-                    e.stopPropagation();
-                    quickFoods=quickFoods.filter(i=>i.id!==item.id);
-                    localStorage.setItem('quickFoods',JSON.stringify(quickFoods));
-                    renderQuickList();
-                    await cloudSave();
-                };
-                box.appendChild(div);
-            });
-        }
-
-        function quickAdd(food,weight){
-            const n=foodDB[food];
-            const r=weight/100;
-            const c=(n.carbs*r).toFixed(1);
-            const p=(n.protein*r).toFixed(1);
-            const f=(n.fat*r).toFixed(1);
-            const cal=(c*4+p*4+f*9).toFixed(1);
-            records.push({id:Date.now(),meal:selectedMeal,food,weight,c:+c,p:+p,f:+f,cal:+cal});
-            saveToday();
-        }
-
-        function bindDragSort(){
-            const tbody = document.getElementById('foodBody');
-            let draggingRow = null;
-            tbody.addEventListener('dragstart', e => {
-                if(e.target.tagName === 'TR'){ draggingRow = e.target; draggingRow.classList.add('dragging'); }
-            });
-            tbody.addEventListener('dragover', e => { e.preventDefault(); });
-            tbody.addEventListener('dragover', e => {
-                e.preventDefault();
-                const target = e.target.closest('tr');
-                if(target && target !== draggingRow){
-                    const rect = target.getBoundingClientRect();
-                    const mid = rect.top + rect.height/2;
-                    if(e.clientY < mid) target.parentNode.insertBefore(draggingRow, target);
-                    else target.parentNode.insertBefore(draggingRow, target.nextSibling);
-                }
-            });
-            tbody.addEventListener('dragend', async () => {
-                if(!draggingRow) return;
-                draggingRow.classList.remove('dragging');
-                const rows = tbody.querySelectorAll('tr');
-                foodOrder = [];
-                rows.forEach(r => { const name = r.cells[0].innerText.trim(); if(name) foodOrder.push(name); });
-                localStorage.setItem('foodOrder', JSON.stringify(foodOrder));
-                renderFoodSelect();
-                await cloudSave();
-                draggingRow = null;
-            });
-        }
-
-        function renderFoodTable(){
-            const b=document.getElementById('foodBody');
-            b.innerHTML='';
-            foodOrder.forEach(name => {
-                if(!foodDB[name]) return;
-                const item=foodDB[name];
-                b.innerHTML+=`<tr draggable="true">
-                    <td contenteditable="true" onblur="updateFoodName(this,'${name}')">${name}</td>
-                    <td contenteditable="true" onblur="updateFood('${name}','carbs',this)">${item.carbs}</td>
-                    <td contenteditable="true" onblur="updateFood('${name}','protein',this)">${item.protein}</td>
-                    <td contenteditable="true" onblur="updateFood('${name}','fat',this)">${item.fat}</td>
-                    <td><button class="delete-btn" onclick="deleteFood('${name}')">删除</button></td>
-                </tr>`;
-            });
-        }
-
-        async function updateFood(name,key,el){
-            const val=parseFloat(el.innerText)||0;
-            foodDB[name][key]=val;
-            localStorage.setItem('foodDB',JSON.stringify(foodDB));
-            renderFoodTable(); renderFoodSelect(); await cloudSave();
-        }
-
-        async function updateFoodName(el,oldName){
-            const newName=el.innerText.trim();
-            if(!newName||newName===oldName)return;
-            foodDB[newName] = foodDB[oldName];
-            delete foodDB[oldName];
-            const idx = foodOrder.indexOf(oldName);
-            if(idx !== -1) foodOrder[idx] = newName;
-            replaceFoodInAllRecords(oldName, newName);
-            localStorage.setItem('foodDB',JSON.stringify(foodDB));
-            localStorage.setItem('foodOrder',JSON.stringify(foodOrder));
-            renderFoodTable(); renderFoodSelect(); await cloudSave();
-        }
-
-        function replaceFoodInAllRecords(oldName, newName){
-            records.forEach(r => { if(r.food === oldName) r.food = newName; });
-            localStorage.setItem(today, JSON.stringify(records));
-            historyDates.forEach(date => {
-                let data = JSON.parse(localStorage.getItem(date)) || [];
-                data.forEach(item => { if(item.food === oldName) item.food = newName; });
-                localStorage.setItem(date, JSON.stringify(data));
-            });
-            quickFoods.forEach(q => { if(q.food === oldName) q.food = newName; });
-            localStorage.setItem('quickFoods', JSON.stringify(quickFoods));
-        }
-
-        async function deleteFood(name){
-            if(!confirm(`删除${name}？`))return;
-            delete foodDB[name];
-            foodOrder = foodOrder.filter(n => n !== name);
-            localStorage.setItem('foodDB',JSON.stringify(foodDB));
-            localStorage.setItem('foodOrder',JSON.stringify(foodOrder));
-            renderFoodTable(); renderFoodSelect(); await cloudSave();
-        }
-
-        async function addNewFood(){
-            const name=prompt('食物名称：');
-            if(!name||foodDB[name])return;
-            foodDB[name]={carbs:0,protein:0,fat:0};
-            foodOrder.push(name);
-            localStorage.setItem('foodDB',JSON.stringify(foodDB));
-            localStorage.setItem('foodOrder',JSON.stringify(foodOrder));
-            renderFoodTable(); renderFoodSelect(); await cloudSave();
-        }
-
-        function selectHistoryMeal(meal){ currentEditMeal = meal;
-            document.querySelectorAll('#history .meal-btn').forEach(b=>b.classList.remove('active'));
-            event.target.classList.add('active');
-        }
-
-        function loadDay(date){
-            currentEditDate = date;
-            document.getElementById('pickDate').value = date;
-            currentEditRecords = JSON.parse(localStorage.getItem(date)) || [];
-            sortRecordsByMeal(currentEditRecords);
-            refreshHistoryTable();
-            refreshHistoryStats();
-        }
-
-        function getNextDayChange(date){
-            const sorted = getSortedWeightData();
-            let idx = sorted.findIndex(x => x.date === date);
-            if(idx === -1 || idx === sorted.length -1) return "";
-            const curr = sorted[idx].w;
-            const next = sorted[idx+1].w;
-            const diff = (next - curr).toFixed(1);
-            return diff >= 0 ? `+${diff}` : diff;
-        }
-
-        function refreshHistoryTable(){
-            const b = document.getElementById('historyBody');
-            b.innerHTML = '';
-            currentEditRecords.forEach(item=>{
-                b.innerHTML += `<tr>
-                    <td>${getMealSelectHtml(item.meal, item.id)}</td>
-                    <td>${item.food}</td><td>${item.weight}</td>
-                    <td>${item.c}</td><td>${item.p}</td><td>${item.f}</td><td>${item.cal}</td>
-                    <td><button class="delete-btn" onclick="delHistoryRecord(${item.id})">删除</button></td>
-                </tr>`;
-            });
-            const w = weightData[currentEditDate] || '';
-            const tip = getNextDayChange(currentEditDate);
-            const tipHtml = tip ? `<span class="weight-tip">第二天涨跌：${tip}kg</span>` : "";
-            document.getElementById('dayWeight').value = w;
-            document.getElementById('historyTitle').innerText=`${currentEditDate} 记录 | 体重：${w ? w+'kg' : '未记录'}`;
-            if(tipHtml) document.getElementById('historyTitle').innerHTML += tipHtml;
-        }
-
-        async function changeHistoryMeal(id, newMeal){
-            let item = currentEditRecords.find(i=>i.id==id);
-            if(item) item.meal = newMeal;
-            await saveHistoryDay();
-        }
-
-        function refreshHistoryStats(){
-            let tc=0,tp=0,tf=0,tcal=0;
-            currentEditRecords.forEach(i=>{tc+=i.c;tp+=i.p;tf+=i.f;tcal+=i.cal;});
-            document.getElementById('hC').innerText=tc.toFixed(1);
-            document.getElementById('hP').innerText=tp.toFixed(1);
-            document.getElementById('hF').innerText=tf.toFixed(1);
-            document.getElementById('hCal').innerText=tcal.toFixed(1);
-        }
-
-        async function addHistoryRecord(){
-            if(!currentEditDate) return alert('请先选择日期！');
-            const food = document.getElementById('hFoodSel').value;
-            const weight = +document.getElementById('hFoodWeight').value;
-            if(!weight||weight<1)return alert('请输入有效重量');
-            const n = foodDB[food];
-            const r = weight/100;
-            const c = (n.carbs*r).toFixed(1);
-            const p = (n.protein*r).toFixed(1);
-            const f = (n.fat*r).toFixed(1);
-            const cal = (c*4 + p*4 + f*9).toFixed(1);
-            currentEditRecords.push({id:Date.now(), meal:currentEditMeal, food, weight, c:+c, p:+p, f:+f, cal:+cal});
-            await saveHistoryDay();
-        }
-
-        async function delHistoryRecord(id){ currentEditRecords = currentEditRecords.filter(i=>i.id!==id); await saveHistoryDay(); }
-        async function clearHistoryRecords(){ if(!currentEditDate) return; if(!confirm('确定清空该日所有记录？')) return; currentEditRecords = []; await saveHistoryDay(); }
-        async function saveHistoryDay(){
-            sortRecordsByMeal(currentEditRecords);
-            localStorage.setItem(currentEditDate, JSON.stringify(currentEditRecords));
-            refreshHistoryTable(); refreshHistoryStats(); await cloudSave();
-        }
-
-        function loadHistory(){
-            const list=document.getElementById('dateList');
-            list.innerHTML='';
-            historyDates.sort((a,b)=>b.localeCompare(a));
-            historyDates.forEach(d=>{
-                const div=document.createElement('div');
-                div.className='date-item';
-                div.innerText=d;
-                div.onclick=()=>loadDay(d);
-                list.appendChild(div);
-            });
-        }
-
-        function selectDate(){ const d=document.getElementById('pickDate').value; if(!d)return alert('选择日期'); loadDay(d); }
-
-        async function delSelectedDay(){
-            const d=document.getElementById('pickDate').value;
-            if(!d||!confirm('删除该日所有记录？'))return;
-            localStorage.removeItem(d);
-            delete weightData[d];
-            localStorage.setItem('weightData', JSON.stringify(weightData));
-            historyDates=historyDates.filter(x=>x!==d);
-            localStorage.setItem('historyDates',JSON.stringify(historyDates));
-            currentEditDate = ''; currentEditRecords = [];
-            loadHistory(); refreshHistoryTable(); refreshHistoryStats(); await cloudSave();
-        }
-
-        async function clearAllHistory(){
-            if(!confirm('⚠️ 确定要删除【所有日期】的全部记录吗？')) return;
-            historyDates.forEach(date => { localStorage.removeItem(date); });
-            historyDates = []; weightData = {}; currentEditDate = ''; currentEditRecords = [];
-            localStorage.setItem('historyDates', JSON.stringify(historyDates));
-            localStorage.setItem('weightData', JSON.stringify(weightData));
-            loadHistory(); refreshHistoryTable(); refreshHistoryStats(); await cloudSave();
-            alert('✅ 所有历史数据已清空！');
-        }
-
-        async function saveDayWeight(){
-            const d = document.getElementById('pickDate').value;
-            if(!d) return alert('请先选择日期！');
-            const w = parseFloat(document.getElementById('dayWeight').value);
-            if(isNaN(w) || w <= 0) return alert('请输入有效体重');
-            weightData[d] = w;
-            localStorage.setItem('weightData', JSON.stringify(weightData));
-            alert('体重保存成功！');
-            loadDay(d);
-            renderAllCharts();
-            await cloudSave();
-        }
-
-        function refreshWeightTable(){
-            const b = document.getElementById('weightBody');
-            b.innerHTML = '';
-            let arr = [];
-            for(let d in weightData){
-                arr.push({date:d, w:weightData[d]});
-            }
-            arr.sort((a,b)=>b.date.localeCompare(a.date));
-            arr.forEach(item=>{
-                b.innerHTML += `<tr>
-                    <td>${item.date}</td>
-                    <td contenteditable="true" onblur="updateWeight('${item.date}',this)">${item.w}</td>
-                    <td><button class="delete-btn" onclick="delWeight('${item.date}')">删除</button></td>
-                </tr>`;
-            });
-        }
-
-        async function updateWeight(date, el){
-            const val = parseFloat(el.innerText);
-            if(isNaN(val) || val <= 0){ el.innerText = weightData[date]; return; }
-            weightData[date] = val;
-            localStorage.setItem('weightData', JSON.stringify(weightData));
-            renderAllCharts(); await cloudSave();
-        }
-
-        async function delWeight(date){
-            if(!confirm('删除该体重记录？')) return;
-            delete weightData[date];
-            localStorage.setItem('weightData', JSON.stringify(weightData));
-            refreshWeightTable(); renderAllCharts(); await cloudSave();
-        }
-
-        function getSortedWeightData(){
-            let arr = [];
-            for(let d in weightData){
-                let w = weightData[d];
-                if (!isNaN(w) && w > 0) {
-                    arr.push({date:d, w:parseFloat(w)});
-                }
-            }
-            arr.sort((a,b)=>a.date.localeCompare(b.date));
-            return arr;
-        }
-
-        function renderAllCharts(){
-            const list = getSortedWeightData();
-            if(list.length < 2){ return; }
-
-            if(weightChartInstance) weightChartInstance.destroy();
-            if(diffChartInstance) diffChartInstance.destroy();
-            if(percentChartInstance) percentChartInstance = null;
-
-            const dates = list.map(i=>i.date);
-            const weights = list.map(i=>i.w);
-            const diffs = [], percents = [];
-            
-            for(let i=1; i<list.length; i++){
-                const prev = list[i-1].w;
-                const curr = list[i].w;
-                diffs.push(parseFloat((curr - prev).toFixed(2)));
-                percents.push(parseFloat((((curr - prev)/prev)*100).toFixed(2)));
-            }
-
-            const ctx1 = document.getElementById('chartWeight').getContext('2d');
-            weightChartInstance = new Chart(ctx1, {
-                type: 'line',
-                data: {
-                    labels: dates,
-                    datasets: [{
-                        label: '体重(kg)',
-                        data: weights,
-                        borderColor: '#3498db',
-                        backgroundColor: 'rgba(52, 152, 219, 0.1)',
-                        borderWidth: 2,
-                        tension: 0.3,
-                        fill: true
-                    }]
-                },
-                options: { responsive: true, maintainAspectRatio: false }
-            });
-
-            const ctx2 = document.getElementById('chartDiff').getContext('2d');
-            diffChartInstance = new Chart(ctx2, {
-                type: 'bar',
-                data: {
-                    labels: dates.slice(1),
-                    datasets: [{
-                        label: '涨跌(kg)',
-                        data: diffs,
-                        backgroundColor: diffs.map(v => v >= 0 ? '#e74c3c' : '#27ae60'),
-                        borderWidth: 1
-                    }]
-                },
-                options: { responsive: true, maintainAspectRatio: false }
-            });
-
-            const ctx3 = document.getElementById('chartPercent').getContext('2d');
-            percentChartInstance = new Chart(ctx3, {
-                type: 'bar',
-                data: {
-                    labels: dates.slice(1),
-                    datasets: [{
-                        label: '涨跌(%)',
-                        data: percents,
-                        backgroundColor: percents.map(v => v >= 0 ? '#e74c3c' : '#27ae60'),
-                        borderWidth: 1
-                    }]
-                },
-                options: { responsive: true, maintainAspectRatio: false }
-            });
-        }
-
-        function exportHistory(){
-            const d=document.getElementById('pickDate').value||today;
-            const data=JSON.parse(localStorage.getItem(d))||[];
-            const w = weightData[d] || '';
-            if(data.length===0)return alert('无记录');
-            const arr=[['日期','餐次','食物','重量','碳水','蛋白','脂肪','热量','体重(kg)']];
-            data.forEach(i=>arr.push([d,i.meal,i.food,i.weight,i.c,i.p,i.f,i.cal,w]));
-            const wb=XLSX.utils.book_new();
-            const ws=XLSX.utils.sheet_to_json(arr, {header:1});
-            XLSX.utils.book_append_sheet(wb,ws,'记录');
-            XLSX.writeFile(wb,`${d}饮食记录.xlsx`);
-        }
-
-        function exportFoodDB(){
-            const data=[['食物名称','碳水','蛋白质','脂肪']];
-            foodOrder.forEach(n => { if(foodDB[n]) data.push([n,foodDB[n].carbs,foodDB[n].protein,foodDB[n].fat]); });
-            const wb=XLSX.utils.book_new();
-            const ws=XLSX.utils.sheet_to_json(data, {header:1});
-            XLSX.utils.book_append_sheet(wb,ws,'食物库');
-            XLSX.writeFile(wb,'食物库.xlsx');
-        }
-
-        function bindImport(){
-            document.getElementById('importFile').onchange=async e=>{
-                const file=e.target.files[0];
-                if(!file)return;
-                const reader=new FileReader();
-                reader.onload=ev=>{
-                    const wb=XLSX.read(ev.target.result,{type:'array'});
-                    const json=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
-                    const newDB={};
-                    json.forEach(row=>{
-                        const name=row['食物名称']||'';
-                        if(name)newDB[name]={carbs:+row['碳水']||0,protein:+row['蛋白质']||0,fat:+row['脂肪']||0};
-                    });
-                    foodDB=newDB;
-                    foodOrder=Object.keys(foodDB);
-                    localStorage.setItem('foodDB',JSON.stringify(foodDB));
-                    localStorage.setItem('foodOrder',JSON.stringify(foodOrder));
-                    renderFoodTable(); renderFoodSelect(); cloudSave(); alert('导入成功');
-                };
-                reader.readAsArrayBuffer(file);
-            };
-        }
-
-        function bindImportHistory() {
-            document.getElementById('importHistoryFile').onchange = async e => {
-                const file = e.target.files[0];
-                if (!file) return;
-                if (!confirm('确定导入Excel历史记录？会自动按日期合并！')) return;
-
-                const reader = new FileReader();
-                reader.onload = async ev => {
-                    try {
-                        const wb = XLSX.read(ev.target.result, { type: 'array' });
-                        const json = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
-                        let dayMap = {};
-                        json.forEach(row => {
-                            const date = row['日期'] || '';
-                            const meal = row['餐次'] || '早餐';
-                            const food = row['食物'] || '';
-                            const weight = parseInt(row['重量']) || 0;
-                            if (!date || !food || weight < 1) return;
-                            const c = parseFloat(row['碳水']) || 0;
-                            const p = parseFloat(row['蛋白']) || 0;
-                            const f = parseFloat(row['脂肪']) || 0;
-                            const cal = parseFloat(row['热量']) || 0;
-                            if (!dayMap[date]) dayMap[date] = [];
-                            dayMap[date].push({id:Date.now()+Math.random(), meal, food, weight, c, p, f, cal});
-                        });
-                        for (let date in dayMap) {
-                            let exist = JSON.parse(localStorage.getItem(date)) || [];
-                            let list = [...exist, ...dayMap[date]];
-                            list.sort((a, b) => mealOrder[a.meal] - mealOrder[b.meal]);
-                            localStorage.setItem(date, JSON.stringify(list));
-                            if (!historyDates.includes(date)) historyDates.push(date);
-                        }
-                        localStorage.setItem('historyDates', JSON.stringify(historyDates));
-                        loadHistory();
-                        await cloudSave();
-                        alert('✅ 历史记录导入完成！自动按日期归类');
-                    } catch (err) {
-                        alert('❌ 导入失败：格式不正确');
-                    }
-                };
-                reader.readAsArrayBuffer(file);
-            };
-        }
-    </script>
+<h1 class="title">饮食营养素记录工具</h1>
+<div class="current-date" id="currentDate"></div>
+
+<div class="tabs">
+<div class="tab active" onclick="switchPage('record')">饮食记录</div>
+<div class="tab" onclick="switchPage('food')">食物数据库</div>
+<div class="tab" onclick="switchPage('history');loadHistory()">历史记录</div>
+<div class="tab" onclick="switchPage('weightChart');refreshWeightTable();renderAllCharts()">体重趋势</div>
+<div class="tab" onclick="switchPage('schedule');renderCalendar()">日程表</div>
+</div>
+
+<!-- 饮食记录页 -->
+<div id="record" class="page active">
+<div class="input-card">
+<h3 class="card-title">饮食录入</h3>
+<div class="meal-buttons">
+<button class="meal-btn active" onclick="selectMeal('早餐')">早餐</button>
+<button class="meal-btn" onclick="selectMeal('午餐')">午餐</button>
+<button class="meal-btn" onclick="selectMeal('晚餐')">晚餐</button>
+<button class="meal-btn" onclick="selectMeal('加餐')">加餐</button>
+</div>
+<div class="form-group">
+<div class="form-item"><label>食物名称</label><select id="foodSel"></select></div>
+<div class="form-item"><label>重量(g)</label><input type="number" id="foodWeight" value="100" min="1"></div>
+<button class="btn" onclick="addRecord()">添加记录</button>
+<button class="btn btn-danger" onclick="clearRecords()">清空今日</button>
+</div>
+<div class="section-divider"></div>
+<h4>我常吃（一键添加）</h4>
+<div class="form-group">
+<div class="form-item"><label>快捷名称</label><input id="quickName"></div>
+<div class="form-item"><label>选择食物</label><select id="quickFoodSel"></select></div>
+<div class="form-item"><label>固定重量</label><input id="quickWeight" value="100"></div>
+<button class="btn btn-success" onclick="saveQuickFood()">保存</button>
+</div>
+<div class="quick-grid" id="quickList"></div>
+</div>
+
+<div class="stats-card">
+<h3 class="card-title">今日摄入统计</h3>
+<div class="stats-grid">
+<div class="stat-item"><div class="stat-label">碳水(g)</div><div class="stat-value" id="totalC">0</div></div>
+<div class="stat-item"><div class="stat-label">蛋白质(g)</div><div class="stat-value" id="totalP">0</div></div>
+<div class="stat-item"><div class="stat-label">脂肪(g)</div><div class="stat-value" id="totalF">0</div></div>
+<div class="stat-item"><div class="stat-label">热量(kcal)</div><div class="stat-value" id="totalCal">0</div></div>
+</div>
+</div>
+
+<div class="table-card">
+<h3 class="card-title">今日饮食记录</h3>
+<table>
+<thead><tr><th>餐次</th><th>食物</th><th>重量</th><th>碳水</th><th>蛋白</th><th>脂肪</th><th>热量</th><th>操作</th></tr></thead>
+<tbody id="recordBody"></tbody>
+</table>
+
+<!-- 今日备注 -->
+<div class="note-card">
+<div class="note-title">📝 今日饮食备注（记录每餐具体菜品）</div>
+<textarea class="note-textarea" id="todayNote" placeholder="例如：早餐：全麦面包+牛奶；午餐：鸡胸肉沙拉..."></textarea>
+<button class="note-save" onclick="saveTodayNote()">保存备注</button>
+</div>
+</div>
+</div>
+
+<!-- 食物数据库页 -->
+<div id="food" class="page">
+<div class="tool-bar">
+<button class="btn" onclick="addNewFood()">添加新食物</button>
+<button class="btn btn-success" onclick="exportFoodXlsx()">导出XLSX</button>
+<label class="btn btn-warning">导入XLSX<input type="file" class="file-input" id="importFile" accept=".xlsx" onchange="importFoodXlsx(event)"></label>
+</div>
+<table id="foodTable">
+<thead><tr><th>食物名称</th><th>碳水</th><th>蛋白质</th><th>脂肪</th><th>操作</th></tr></thead>
+<tbody id="foodBody"></tbody>
+</table>
+</div>
+
+<!-- 历史记录页 -->
+<div id="history" class="page">
+<div class="input-card">
+<h3 class="card-title">历史饮食编辑</h3>
+<div class="meal-buttons">
+<button class="meal-btn active" onclick="selectHistoryMeal('早餐')">早餐</button>
+<button class="meal-btn" onclick="selectHistoryMeal('午餐')">午餐</button>
+<button class="meal-btn" onclick="selectHistoryMeal('晚餐')">晚餐</button>
+<button class="meal-btn" onclick="selectHistoryMeal('加餐')">加餐</button>
+</div>
+<div class="form-group">
+<div class="form-item"><label>食物名称</label><select id="hFoodSel"></select></div>
+<div class="form-item"><label>重量(g)</label><input type="number" id="hFoodWeight" value="100" min="1"></div>
+<button class="btn" onclick="addHistoryRecord()">添加到该日</button>
+<button class="btn btn-danger" onclick="clearHistoryRecords()">清空该日</button>
+</div>
+</div>
+
+<div class="table-card">
+<h3 class="card-title">历史记录查询</h3>
+<div class="history-tool">
+<input type="date" id="pickDate">
+<button class="btn" onclick="selectDate()">查看该日记录</button>
+<button class="btn btn-danger" onclick="delSelectedDay()">删除该日记录</button>
+<button class="btn btn-danger" onclick="clearAllHistory()">清空所有历史</button>
+</div>
+
+<div class="weight-box">
+<div class="form-item">
+<label>当日体重 (kg)</label>
+<input type="number" id="dayWeight" step="0.1" placeholder="例如：65.5">
+</div>
+<button class="btn btn-success" onclick="saveDayWeight()">保存体重</button>
+</div>
+
+<div class="date-list" id="dateList"></div>
+<h4 style="margin:10px 0" id="historyTitle">选择日期查看记录</h4>
+
+<div class="stats-card" style="margin:16px 0;">
+<h3 class="card-title">该日统计</h3>
+<div class="stats-grid">
+<div class="stat-item"><div class="stat-label">碳水(g)</div><div class="stat-value" id="hC">0</div></div>
+<div class="stat-item"><div class="stat-label">蛋白质(g)</div><div class="stat-value" id="hP">0</div></div>
+<div class="stat-item"><div class="stat-label">脂肪(g)</div><div class="stat-value" id="hF">0</div></div>
+<div class="stat-item"><div class="stat-label">热量(kcal)</div><div class="stat-value" id="hCal">0</div></div>
+</div>
+</div>
+
+<table>
+<thead><tr><th>餐次</th><th>食物</th><th>重量</th><th>碳水</th><th>蛋白</th><th>脂肪</th><th>热量</th><th>操作</th></tr></thead>
+<tbody id="historyBody"></tbody>
+</table>
+
+<!-- 历史备注 -->
+<div class="note-card">
+<div class="note-title">📝 该日饮食备注（记录每餐具体菜品）</div>
+<textarea class="note-textarea" id="historyNote" placeholder="例如：早餐：全麦面包+牛奶；午餐：鸡胸肉沙拉..."></textarea>
+<button class="note-save" onclick="saveHistoryNote()">保存备注</button>
+</div>
+</div>
+</div>
+
+<!-- 体重趋势页 -->
+<div id="weightChart" class="page">
+<div class="table-card">
+<h3 class="card-title">体重数据管理</h3>
+<div class="weight-table-wrapper">
+<table id="weightTable">
+<thead><tr><th>日期</th><th>体重 (kg)</th><th>操作</th></tr></thead>
+<tbody id="weightBody"></tbody>
+</table>
+</div>
+</div>
+<div class="chart-container">
+<div class="weight-chart-wrapper">
+<canvas id="weightChartCanvas"></canvas>
+</div>
+</div>
+</div>
+
+<!-- 日程表页 -->
+<div id="schedule" class="page">
+<div class="table-card">
+<h3 class="card-title">训练日程表</h3>
+<div style="font-size:14px; color:#7f8c8d; margin-bottom:10px;">
+训练计划：背 → 胸 → 休息 → 腿 → 背 → 休息 → 胸 → 腿 → 休息<br>
+点击任意日期可修改训练内容（支持添加有氧）
+</div>
+<div class="calendar-container" id="calendar"></div>
+</div>
+</div>
+
+<!-- 训练修改弹窗 -->
+<div class="modal-overlay" id="trainModal">
+<div class="modal-box">
+<h3 id="modalDate" style="margin-bottom:16px;">修改训练</h3>
+<div class="form-group">
+<div class="form-item">
+<label>训练内容</label>
+<select id="editTrainType">
+<option>休息</option>
+<option>背</option>
+<option>胸</option>
+<option>腿</option>
+</select>
+</div>
+<div class="form-item" style="flex-direction:row; align-items:center; gap:8px;">
+<label>进行有氧训练</label>
+<input type="checkbox" id="editAerobic">
+</div>
+</div>
+<div style="display:flex; gap:10px; justify-content:center; margin-top:10px;">
+<button class="btn" onclick="saveTrainEdit()">保存</button>
+<button class="btn btn-danger" onclick="closeTrainModal()">取消</button>
+</div>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+// 核心变量
+let today = new Date().toISOString().split('T')[0];
+let todayDateObj = new Date(today);
+let foodDB = {}, foodOrder = [], pinnedFoods = [], quickFoods = [];
+let records = [], weightData = {}, historyDates = [], dayNotes = {};
+let currentEditDate = "", currentEditMeal = "早餐", currentEditRecords = [];
+let selectedMeal = "早餐";
+let weightChart = null;
+const mealOrder = { "早餐":1, "午餐":2, "晚餐":3, "加餐":4 };
+const TRAIN_PLAN = ["背","胸","休息","腿","背","休息","胸","腿","休息"];
+let userTrain = {};
+
+// 初始化
+window.onload = function () {
+showDate();
+loadAllLocalData();
+refreshAllViews();
+initDragSort();
+loadTodayNote();
+};
+
+// 加载本地所有数据
+function loadAllLocalData() {
+foodDB = JSON.parse(localStorage.getItem('foodDB')) || {
+"白米饭":{carbs:28,protein:2.7,fat:0.3},
+"鸡胸肉":{carbs:0,protein:23,fat:1},
+"鸡蛋":{carbs:1,protein:13,fat:10}
+};
+foodOrder = JSON.parse(localStorage.getItem('foodOrder')) || Object.keys(foodDB);
+pinnedFoods = JSON.parse(localStorage.getItem('pinnedFoods')) || [];
+quickFoods = JSON.parse(localStorage.getItem('quickFoods')) || [];
+weightData = JSON.parse(localStorage.getItem('weightData')) || {};
+historyDates = JSON.parse(localStorage.getItem('historyDates')) || [];
+userTrain = JSON.parse(localStorage.getItem('userTrain')) || {};
+dayNotes = JSON.parse(localStorage.getItem('dayNotes')) || {};
+records = JSON.parse(localStorage.getItem(today)) || [];
+
+for (let i = 0; i < localStorage.length; i++) {
+let k = localStorage.key(i);
+if (/^\d{4}-\d{2}-\d{2}$/.test(k) && !historyDates.includes(k)) {
+historyDates.push(k);
+}
+}
+saveAllToLocal();
+}
+
+function saveAllToLocal() {
+localStorage.setItem('foodDB', JSON.stringify(foodDB));
+localStorage.setItem('foodOrder', JSON.stringify(foodOrder));
+localStorage.setItem('pinnedFoods', JSON.stringify(pinnedFoods));
+localStorage.setItem('quickFoods', JSON.stringify(quickFoods));
+localStorage.setItem('weightData', JSON.stringify(weightData));
+localStorage.setItem('historyDates', JSON.stringify(historyDates));
+localStorage.setItem('userTrain', JSON.stringify(userTrain));
+localStorage.setItem('dayNotes', JSON.stringify(dayNotes));
+localStorage.setItem(today, JSON.stringify(records));
+}
+
+// 备注功能
+function saveTodayNote() {
+const note = document.getElementById('todayNote').value;
+dayNotes[today] = note;
+localStorage.setItem('dayNotes', JSON.stringify(dayNotes));
+alert('备注保存成功！');
+}
+
+function loadTodayNote() {
+document.getElementById('todayNote').value = dayNotes[today] || '';
+}
+
+function saveHistoryNote() {
+if (!currentEditDate) return alert('请先选择日期！');
+const note = document.getElementById('historyNote').value;
+dayNotes[currentEditDate] = note;
+localStorage.setItem('dayNotes', JSON.stringify(dayNotes));
+alert('备注保存成功！');
+}
+
+function loadHistoryNote(date) {
+document.getElementById('historyNote').value = dayNotes[date] || '';
+}
+
+function refreshAllViews() {
+renderFoodSelect();
+renderQuickList();
+refreshRecordTable();
+calcTotal();
+renderFoodTable();
+loadHistory();
+refreshWeightTable();
+renderCalendar();
+loadTodayNote();
+}
+
+function showDate() {
+const d = new Date();
+const weeks = ['一','二','三','四','五','六','日'];
+const dayNum = d.getDay();
+const idx = dayNum === 0 ? 6 : dayNum - 1;
+const dateStr = `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日 星期${weeks[idx]}`;
+const train = getDayTrain(today);
+document.getElementById('currentDate').innerText = dateStr + (train ? ' | ' + train : '');
+}
+
+// 切换页面
+function switchPage(page) {
+document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+document.getElementById(page).classList.add('active');
+if(event && event.target) event.target.classList.add('active');
+}
+
+// 饮食记录相关
+function selectMeal(meal) {
+selectedMeal = meal;
+document.querySelectorAll('.meal-btn').forEach(b=>b.classList.remove('active'));
+event.target.classList.add('active');
+}
+
+function renderFoodSelect() {
+const s1 = document.getElementById('foodSel');
+const s2 = document.getElementById('quickFoodSel');
+const s3 = document.getElementById('hFoodSel');
+s1.innerHTML = s2.innerHTML = s3.innerHTML = '';
+
+const sorted = [...pinnedFoods, ...foodOrder.filter(f => !pinnedFoods.includes(f))];
+sorted.forEach(name => {
+if (foodDB[name]) {
+s1.innerHTML += `<option>${name}</option>`;
+s2.innerHTML += `<option>${name}</option>`;
+s3.innerHTML += `<option>${name}</option>`;
+}
+});
+}
+
+function getMealSelectHtml(meal, id) {
+return `<select onchange="changeMeal(${id},this.value)" style="padding:4px">
+<option ${meal=='早餐'?'selected':''}>早餐</option>
+<option ${meal=='午餐'?'selected':''}>午餐</option>
+<option ${meal=='晚餐'?'selected':''}>晚餐</option>
+<option ${meal=='加餐'?'selected':''}>加餐</option>
+</select>`;
+}
+
+function addRecord() {
+const food = document.getElementById('foodSel').value;
+const weight = +document.getElementById('foodWeight').value;
+if (!weight || weight < 1) return alert('重量错误');
+const n = foodDB[food];
+const r = weight / 100;
+const c = (n.carbs * r).toFixed(1);
+const p = (n.protein * r).toFixed(1);
+const f = (n.fat * r).toFixed(1);
+const cal = (c*4 + p*4 + f*9).toFixed(1);
+records.push({ id:Date.now(), meal:selectedMeal, food, weight, c:+c, p:+p, f:+f, cal:+cal });
+saveToday();
+}
+
+function saveToday() {
+records.sort((a,b)=>mealOrder[a.meal]-mealOrder[b.meal]);
+localStorage.setItem(today, JSON.stringify(records));
+if (!historyDates.includes(today)) historyDates.push(today);
+localStorage.setItem('historyDates', JSON.stringify(historyDates));
+refreshRecordTable();
+calcTotal();
+}
+
+function refreshRecordTable() {
+const b = document.getElementById('recordBody');
+b.innerHTML = '';
+records.forEach(item => {
+b.innerHTML += `<tr>
+<td>${getMealSelectHtml(item.meal, item.id)}</td>
+<td>${item.food}</td>
+<td>${item.weight}</td>
+<td>${item.c}</td>
+<td>${item.p}</td>
+<td>${item.f}</td>
+<td>${item.cal}</td>
+<td><button class="delete-btn" onclick="delRecord(${item.id})">删除</button></td>
+</tr>`;
+});
+}
+
+function changeMeal(id, val) {
+let item = records.find(i=>i.id==id);
+if (item) item.meal = val;
+saveToday();
+}
+
+function calcTotal() {
+let tc=0,tp=0,tf=0,tcal=0;
+records.forEach(i=>{tc+=i.c;tp+=i.p;tf+=i.f;tcal+=i.cal});
+document.getElementById('totalC').innerText = tc.toFixed(1);
+document.getElementById('totalP').innerText = tp.toFixed(1);
+document.getElementById('totalF').innerText = tf.toFixed(1);
+document.getElementById('totalCal').innerText = tcal.toFixed(1);
+}
+
+function delRecord(id) {
+records = records.filter(i=>i.id!==id);
+saveToday();
+}
+
+function clearRecords() {
+if (!confirm('清空今日？')) return;
+records = [];
+dayNotes[today] = '';
+saveToday();
+saveTodayNote();
+loadTodayNote();
+}
+
+// 快捷食物
+function saveQuickFood() {
+const name = document.getElementById('quickName').value.trim();
+const food = document.getElementById('quickFoodSel').value;
+const weight = +document.getElementById('quickWeight').value;
+if (!name || !food || weight<1) return alert('填写完整');
+quickFoods.push({id:Date.now(), name, food, weight});
+localStorage.setItem('quickFoods', JSON.stringify(quickFoods));
+renderQuickList();
+document.getElementById('quickName').value = '';
+}
+
+function renderQuickList() {
+const box = document.getElementById('quickList');
+box.innerHTML = '';
+quickFoods.forEach(item => {
+const div = document.createElement('div');
+div.className = 'quick-item';
+div.innerText = item.name;
+div.onclick = () => quickAdd(item.food, item.weight);
+const del = document.createElement('span');
+del.className = 'quick-item-danger';
+del.innerText = '删';
+del.onclick = () => {
+quickFoods = quickFoods.filter(i=>i.id!==item.id);
+localStorage.setItem('quickFoods', JSON.stringify(quickFoods));
+renderQuickList();
+};
+div.appendChild(del);
+box.appendChild(div);
+});
+}
+
+function quickAdd(food, weight) {
+const n = foodDB[food];
+const r = weight/100;
+const c = (n.carbs*r).toFixed(1);
+const p = (n.protein*r).toFixed(1);
+const f = (n.fat*r).toFixed(1);
+const cal = (c*4+p*4+f*9).toFixed(1);
+records.push({id:Date.now(), meal:selectedMeal, food, weight, c:+c, p:+p, f:+f, cal:+cal});
+saveToday();
+}
+
+// 食物排序 + 置顶
+function initDragSort() {
+const tbody = document.getElementById('foodBody');
+let draggingRow = null;
+
+tbody.addEventListener('dragstart', e => {
+if (e.target.tagName === 'TR') {
+draggingRow = e.target;
+draggingRow.classList.add('dragging');
+}
+});
+
+tbody.addEventListener('dragend', e => {
+if (draggingRow) draggingRow.classList.remove('dragging');
+draggingRow = null;
+});
+
+tbody.addEventListener('dragover', e => e.preventDefault());
+
+tbody.addEventListener('drop', e => {
+e.preventDefault();
+const target = e.target.closest('tr');
+if (target && draggingRow && target !== draggingRow) {
+const rows = Array.from(tbody.querySelectorAll('tr'));
+const oldIdx = rows.indexOf(draggingRow);
+const newIdx = rows.indexOf(target);
+
+const sortedList = [...pinnedFoods, ...foodOrder.filter(f => !pinnedFoods.includes(f))];
+const draggedName = draggingRow.cells[0].innerText.trim();
+const item = sortedList.splice(oldIdx, 1)[0];
+sortedList.splice(newIdx, 0, item);
+
+const newPinned = sortedList.filter(f => pinnedFoods.includes(f));
+const newNormal = sortedList.filter(f => !pinnedFoods.includes(f));
+
+pinnedFoods = newPinned;
+foodOrder = newNormal;
+saveAllToLocal();
+renderFoodTable();
+renderFoodSelect();
+}
+});
+}
+
+function togglePin(foodName) {
+if (pinnedFoods.includes(foodName)) {
+pinnedFoods = pinnedFoods.filter(f => f !== foodName);
+} else {
+pinnedFoods.push(foodName);
+}
+saveAllToLocal();
+renderFoodTable();
+renderFoodSelect();
+}
+
+// 食物数据库
+function renderFoodTable() {
+const b = document.getElementById('foodBody');
+b.innerHTML = '';
+
+const sorted = [...pinnedFoods, ...foodOrder.filter(f => !pinnedFoods.includes(f))];
+
+sorted.forEach(name => {
+if (!foodDB[name]) return;
+const it = foodDB[name];
+const isPinned = pinnedFoods.includes(name);
+
+b.innerHTML += `<tr draggable="true" ${isPinned ? 'class="pinned"' : ''}>
+<td contenteditable onblur="updFoodName(this,'${name}')" onkeydown="handleFoodTab(event,0)">${name}</td>
+<td contenteditable onblur="updFood('${name}','carbs',this)" onkeydown="handleFoodTab(event,1)">${it.carbs}</td>
+<td contenteditable onblur="updFood('${name}','protein',this)" onkeydown="handleFoodTab(event,2)">${it.protein}</td>
+<td contenteditable onblur="updFood('${name}','fat',this)" onkeydown="handleFoodTab(event,3)">${it.fat}</td>
+<td>
+<button class="btn btn-pin" onclick="togglePin('${name}')">${isPinned ? '取消置顶' : '置顶'}</button>
+<button class="delete-btn" onclick="delFood('${name}')">删除</button>
+</td>
+</tr>`;
+});
+}
+
+function handleFoodTab(e, col){
+if(e.key === 'Tab'){
+e.preventDefault();
+const row = e.target.closest('tr');
+const cells = row.querySelectorAll('td[contenteditable]');
+let next = (col + 1) % cells.length;
+cells[next].focus();
+}
+}
+
+function updFood(name, k, el) {
+const v = parseFloat(el.innerText)||0;
+foodDB[name][k] = v;
+localStorage.setItem('foodDB', JSON.stringify(foodDB));
+renderFoodTable();
+renderFoodSelect();
+}
+
+function updFoodName(el, old) {
+const n = el.innerText.trim();
+if (!n || n==old) return;
+foodDB[n] = foodDB[old];
+delete foodDB[old];
+
+foodOrder = foodOrder.map(x => x === old ? n : x);
+pinnedFoods = pinnedFoods.map(x => x === old ? n : x);
+
+localStorage.setItem('foodDB', JSON.stringify(foodDB));
+saveAllToLocal();
+renderFoodTable();
+renderFoodSelect();
+}
+
+function delFood(name) {
+if (!confirm('删除？')) return;
+delete foodDB[name];
+foodOrder = foodOrder.filter(x=>x!==name);
+pinnedFoods = pinnedFoods.filter(x=>x!==name);
+saveAllToLocal();
+renderFoodTable();
+renderFoodSelect();
+}
+
+function addNewFood() {
+const name = prompt('食物名');
+if (!name || foodDB[name]) return;
+foodDB[name] = {carbs:0,protein:0,fat:0};
+foodOrder.push(name);
+saveAllToLocal();
+renderFoodTable();
+renderFoodSelect();
+}
+
+// 食物导入导出XLSX
+function exportFoodXlsx(){
+const data = [['食物名称','碳水化合物','蛋白质','脂肪']];
+const sorted = [...pinnedFoods, ...foodOrder.filter(f => !pinnedFoods.includes(f))];
+sorted.forEach(name=>{
+if(foodDB[name]){
+data.push([name, foodDB[name].carbs, foodDB[name].protein, foodDB[name].fat]);
+}
+});
+const ws = XLSX.utils.aoa_to_sheet(data);
+const wb = XLSX.utils.book_new();
+XLSX.utils.book_append_sheet(wb,ws,"食物数据库");
+XLSX.writeFile(wb,"食物数据库.xlsx");
+}
+
+function importFoodXlsx(e){
+const file = e.target.files[0];
+if(!file) return;
+const reader = new FileReader();
+reader.onload = function(ev){
+const data = new Uint8Array(ev.target.result);
+const wb = XLSX.read(data,{type:'array'});
+const ws = wb.Sheets[wb.SheetNames[0]];
+const json = XLSX.utils.sheet_to_json(ws,{header:['name','carbs','protein','fat']});
+json.shift();
+foodDB = {};
+foodOrder = [];
+pinnedFoods = [];
+json.forEach(row=>{
+const name = row.name?.trim();
+if(!name) return;
+foodDB[name] = {
+carbs:parseFloat(row.carbs)||0,
+protein:parseFloat(row.protein)||0,
+fat:parseFloat(row.fat)||0
+};
+foodOrder.push(name);
+});
+saveAllToLocal();
+refreshFoodTable();
+renderFoodSelect();
+alert('导入成功！');
+};
+reader.readAsArrayBuffer(file);
+}
+
+// 历史记录
+function selectHistoryMeal(m) {
+currentEditMeal = m;
+document.querySelectorAll('#history .meal-btn').forEach(b=>b.classList.remove('active'));
+event.target.classList.add('active');
+}
+
+function getNextDayChange(date){
+const dates = Object.keys(weightData).sort();
+const idx = dates.indexOf(date);
+if(idx === -1 || idx === dates.length-1) return '';
+const curr = weightData[date];
+const next = weightData[dates[idx+1]];
+const diff = (next - curr).toFixed(1);
+if(diff>0) return `<div class="weight-change-tip">次日涨跌 +${diff}kg</div>`;
+else if(diff<0) return `<div class="weight-change-tip neg">次日涨跌 ${diff}kg</div>`;
+else return `<div class="weight-change-tip">次日涨跌 0kg</div>`;
+}
+
+function loadDay(d) {
+currentEditDate = d;
+document.getElementById('pickDate').value = d;
+currentEditRecords = JSON.parse(localStorage.getItem(d))||[];
+currentEditRecords.sort((a,b)=>mealOrder[a.meal]-mealOrder[b.meal]);
+loadHistoryNote(d);
+refreshHistoryTable();
+refreshHistoryStats();
+}
+
+function refreshHistoryTable() {
+const b = document.getElementById('historyBody');
+b.innerHTML = '';
+currentEditRecords.forEach(it => {
+b.innerHTML += `<tr>
+<td>${getMealSelectHtml(it.meal, it.id)}</td>
+<td>${it.food}</td>
+<td>${it.weight}</td>
+<td>${it.c}</td>
+<td>${it.p}</td>
+<td>${it.f}</td>
+<td>${it.cal}</td>
+<td><button class="delete-btn" onclick="delHisRec(${it.id})">删除</button></td>
+</tr>`;
+});
+const w = weightData[currentEditDate] || '';
+const train = getDayTrain(currentEditDate);
+const changeTip = getNextDayChange(currentEditDate);
+document.getElementById('historyTitle').innerHTML = `${currentEditDate} | 训练：${train} | 体重：${w}kg ${changeTip}`;
+document.getElementById('dayWeight').value = w;
+}
+
+function refreshHistoryStats() {
+let tc=0,tp=0,tf=0,tcal=0;
+currentEditRecords.forEach(i=>{tc+=i.c;tp+=i.p;tf+=i.f;tcal+=i.cal});
+document.getElementById('hC').innerText = tc.toFixed(1);
+document.getElementById('hP').innerText = tp.toFixed(1);
+document.getElementById('hF').innerText = tf.toFixed(1);
+document.getElementById('hCal').innerText = tcal.toFixed(1);
+}
+
+function addHistoryRecord() {
+if (!currentEditDate) return alert('选日期');
+const food = document.getElementById('hFoodSel').value;
+const w = +document.getElementById('hFoodWeight').value;
+if (w<1) return;
+const n = foodDB[food];
+const r = w/100;
+const c = (n.carbs*r).toFixed(1);
+const p = (n.protein*r).toFixed(1);
+const f = (n.fat*r).toFixed(1);
+const cal = (c*4+p*4+f*9).toFixed(1);
+currentEditRecords.push({id:Date.now(), meal:currentEditMeal, food, weight:w, c:+c, p:+p, f:+f, cal:+cal});
+saveHisDay();
+}
+
+function saveHisDay() {
+localStorage.setItem(currentEditDate, JSON.stringify(currentEditRecords));
+refreshHistoryTable();
+refreshHistoryStats();
+}
+
+function delHisRec(id) {
+currentEditRecords = currentEditRecords.filter(i=>i.id!==id);
+saveHisDay();
+}
+
+function clearHistoryRecords() {
+if (!confirm('清空该日？')) return;
+currentEditRecords = [];
+dayNotes[currentEditDate] = '';
+saveHisDay();
+saveHistoryNote();
+loadHistoryNote(currentEditDate);
+}
+
+function loadHistory() {
+const list = document.getElementById('dateList');
+list.innerHTML = '';
+historyDates.sort((a,b)=>b.localeCompare(a));
+historyDates.forEach(d => {
+const div = document.createElement('div');
+div.className = 'date-item';
+div.innerText = d;
+div.onclick = () => loadDay(d);
+list.appendChild(div);
+});
+}
+
+function selectDate() {
+const d = document.getElementById('pickDate').value;
+if (d) loadDay(d);
+}
+
+function delSelectedDay() {
+const d = document.getElementById('pickDate').value;
+if (!d || !confirm('删除该日？')) return;
+localStorage.removeItem(d);
+delete weightData[d];
+delete dayNotes[d];
+historyDates = historyDates.filter(x=>x!==d);
+localStorage.setItem('historyDates', JSON.stringify(historyDates));
+localStorage.setItem('weightData', JSON.stringify(weightData));
+localStorage.setItem('dayNotes', JSON.stringify(dayNotes));
+loadHistory();
+currentEditDate = '';
+currentEditRecords = [];
+refreshHistoryTable();
+loadHistoryNote('');
+}
+
+function clearAllHistory() {
+if (!confirm('清空所有历史？')) return;
+historyDates.forEach(d => localStorage.removeItem(d));
+historyDates = [];
+weightData = {};
+dayNotes = {};
+localStorage.setItem('historyDates', JSON.stringify(historyDates));
+localStorage.setItem('weightData', JSON.stringify(weightData));
+localStorage.setItem('dayNotes', JSON.stringify(dayNotes));
+loadHistory();
+refreshHistoryTable();
+loadHistoryNote('');
+}
+
+// 体重管理
+function saveDayWeight() {
+const d = document.getElementById('pickDate').value;
+if (!d) return;
+const w = parseFloat(document.getElementById('dayWeight').value);
+if (w>0) weightData[d] = w;
+localStorage.setItem('weightData', JSON.stringify(weightData));
+alert('保存成功');
+loadDay(d);
+renderAllCharts();
+}
+
+function refreshWeightTable() {
+const b = document.getElementById('weightBody');
+b.innerHTML = '';
+let arr = [];
+for (let d in weightData) arr.push({d,w:weightData[d]});
+arr.sort((a,b)=>b.d.localeCompare(a.d));
+arr.forEach(it => {
+b.innerHTML += `<tr>
+<td>${it.d}</td>
+<td contenteditable onblur="updWeight('${it.d}',this)">${it.w}</td>
+<td><button class="delete-btn" onclick="delWeight('${it.d}')">删除</button></td>
+</tr>`;
+});
+}
+
+function updWeight(d, el) {
+const v = parseFloat(el.innerText);
+if (v>0) weightData[d] = v;
+localStorage.setItem('weightData', JSON.stringify(weightData));
+refreshWeightTable();
+renderAllCharts();
+}
+
+function delWeight(d) {
+delete weightData[d];
+localStorage.setItem('weightData', JSON.stringify(weightData));
+refreshWeightTable();
+renderAllCharts();
+}
+
+// 体重图表
+function renderAllCharts() {
+const ctx = document.getElementById('weightChartCanvas').getContext('2d');
+let arr = [];
+for(let d in weightData) arr.push({date:d,val:weightData[d]});
+arr.sort((a,b)=>a.date.localeCompare(b.date));
+if(weightChart) weightChart.destroy();
+weightChart = new Chart(ctx,{
+type:'line',
+data:{
+labels:arr.map(a=>a.date),
+datasets:[{
+label:'体重(kg)',
+data:arr.map(a=>a.val),
+borderColor:'#3498db',
+backgroundColor:'rgba(52,152,219,0.1)',
+tension:0.3,
+fill:true,
+pointRadius:4
+}]
+},
+options:{
+responsive:true,
+maintainAspectRatio:false,
+scales:{
+x:{grid:{display:true},title:{display:true,text:'日期'}},
+y:{grid:{display:true},title:{display:true,text:'体重(kg)'}}
+}
+}
+});
+}
+
+// 日程表核心逻辑
+function getDayTrain(date) {
+  if (userTrain[date]) return userTrain[date];
+  const cycleStart = new Date('2026-03-21');
+  const now = new Date(date);
+  if (now < cycleStart) return "";
+  const diff = Math.floor((now - cycleStart) / (86400e3));
+  const idx = diff % TRAIN_PLAN.length;
+  return TRAIN_PLAN[idx];
+}
+
+function renderCalendar() {
+const box = document.getElementById('calendar');
+box.innerHTML = '';
+const start = new Date('2026-03-02');
+const end = new Date('2026-06-28');
+let arr = [];
+for(let d = new Date(start); d <= end; d.setDate(d.getDate()+1)) {
+arr.push(d.toISOString().split('T')[0]);
+}
+arr.forEach(dateStr => {
+const day = new Date(dateStr);
+const weeks = ['一','二','三','四','五','六','日'];
+const dayNum = day.getDay();
+const idx = dayNum === 0 ? 6 : dayNum - 1;
+const week = `周${weeks[idx]}`;
+const train = getDayTrain(dateStr);
+const isToday = dateStr === today;
+const isFuture = new Date(dateStr) > todayDateObj;
+
+const el = document.createElement('div');
+el.className = 'calendar-day';
+
+if (isFuture) el.classList.add('future');
+if (train === "") el.classList.add('day-empty');
+else if(train.includes('休息')) el.classList.add('day-rest');
+else if(train.includes('背')) el.classList.add('day-back');
+else if(train.includes('胸')) el.classList.add('day-chest');
+else if(train.includes('腿')) el.classList.add('day-leg');
+if(isToday) el.classList.add('today');
+
+el.onclick = () => openTrainModal(dateStr);
+el.innerHTML = `<div class="date">${dateStr.slice(5)}</div><div class="week">${week}</div><div class="train">${train}</div>`;
+box.appendChild(el);
+});
+}
+
+let editDate = '';
+function openTrainModal(date) {
+editDate = date;
+document.getElementById('modalDate').innerText = date + " 训练";
+const t = getDayTrain(date);
+const hasAerobic = t.includes('有氧');
+const mainType = t.replace('+有氧', '').trim();
+document.getElementById('editTrainType').value = mainType || '休息';
+document.getElementById('editAerobic').checked = hasAerobic;
+document.getElementById('trainModal').style.display = 'flex';
+}
+
+function closeTrainModal() {
+document.getElementById('trainModal').style.display = 'none';
+}
+
+function saveTrainEdit() {
+const type = document.getElementById('editTrainType').value;
+const aerobic = document.getElementById('editAerobic').checked;
+let result = type;
+if (aerobic && type !== '休息') {
+result = type + '+有氧';
+}
+userTrain[editDate] = result;
+localStorage.setItem('userTrain', JSON.stringify(userTrain));
+closeTrainModal();
+renderCalendar();
+showDate();
+}
+</script>
 </body>
 </html>
